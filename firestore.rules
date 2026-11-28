@@ -1072,6 +1072,11 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/users/$(uid)).data.status == 'active'
           && get(/databases/$(database)/documents/users/$(uid)).data.role in ['supervisor', 'admin'];
       }
+      function isFieldNoteAdminRecipient(uid) {
+        return uid is string
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.role == 'admin';
+      }
       function validFieldNoteRecipients(data) {
         return data.recipientUids is list
           && data.recipientUids.size() >= 1
@@ -1082,10 +1087,13 @@ service cloud.firestore {
           && (data.recipientUids.size() < 4 || validFieldNoteRecipient(data.recipientUids[3]))
           && (data.recipientUids.size() < 5 || validFieldNoteRecipient(data.recipientUids[4]))
           && (data.recipientUids.size() == 1
-            || !data.recipientUids.hasAny([
-              // The application enforces manager-only selection in its recipient picker.
-              // Role validation above remains the server-side authorization boundary.
-            ]));
+            || (
+              !isFieldNoteAdminRecipient(data.recipientUids[0])
+              && (data.recipientUids.size() < 2 || !isFieldNoteAdminRecipient(data.recipientUids[1]))
+              && (data.recipientUids.size() < 3 || !isFieldNoteAdminRecipient(data.recipientUids[2]))
+              && (data.recipientUids.size() < 4 || !isFieldNoteAdminRecipient(data.recipientUids[3]))
+              && (data.recipientUids.size() < 5 || !isFieldNoteAdminRecipient(data.recipientUids[4]))
+            ));
       }
       function isParticipant() {
         return isActiveUser()
