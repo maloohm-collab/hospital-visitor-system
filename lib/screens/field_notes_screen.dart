@@ -1,0 +1,208 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+class FieldNotesScreen extends StatefulWidget {
+  const FieldNotesScreen({super.key, required this.userRole});
+  final String userRole;
+  @override
+  State<FieldNotesScreen> createState() => _FieldNotesScreenState();
+}
+
+class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerProviderStateMixin {
+  final db = FirebaseFirestore.instance;
+  final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+  late final tabs = TabController(length: 2, vsync: this);
+  bool get admin => widget.userRole == 'admin';
+  bool get canWrite => admin || widget.userRole == 'supervisor';
+  @override
+  void dispose() { tabs.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('الملاحظات الميدانية'),
+      actions: [if (admin) IconButton(icon: const Icon(Icons.library_books_outlined), tooltip: 'إدارة النماذج',
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FieldTemplateManager())))],
+      bottom: TabBar(controller: tabs, tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')])),
+    floatingActionButton: canWrite ? FloatingActionButton.extended(onPressed: compose,
+      icon: const Icon(Icons.note_add_outlined), label: const Text('ملاحظة جديدة')) : null,
+    body: TabBarView(controller: tabs, children: [list(true), list(false)]),
+  );
+
+  Widget list(bool incoming) {
+    final q = incoming ? db.collection('field_notes').where('recipientUids', arrayContains: uid)
+      : db.collection('field_notes').where('senderUid', isEqualTo: uid);
+    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: q.snapshots(), builder: (c,s) {
+      if (s.hasError) return const Center(child: Text('تعذر تحميل الملاحظات.'));
+      if (!s.hasData) return const Center(child: CircularProgressIndicator());
+      final docs = s.data!.docs;
+      if (docs.isEmpty) return Center(child: Text(incoming ? 'لا توجد ملاحظات واردة.' : 'لا توجد ملاحظات مرسلة.'));
+      return ListView(children: docs.map((d) {
+        final v=d.data();
+        return Card(child: ListTile(leading: const Icon(Icons.assignment_outlined),
+          title: Text(v['title'] ?? 'ملاحظة ميدانية'),
+          subtitle: Text((v['body'] ?? '') + '\n' + (incoming ? 'من: ' : 'إلى: ') +
+            (incoming ? (v['senderName'] ?? '') : ((v['recipientNames'] as List? ?? []).join('، ')))),
+          isThreeLine: true, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FieldNoteDetail(note:d)))));
+      }).toList());
+    });
+  }
+
+  Future<void> compose() async {
+    final snap=await db.collection('field_note_templates').where('active',isEqualTo:true).get();
+    if (!mounted) return;
+    if (snap.docs.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد نماذج بعد. اطلب من مدير الموقع إضافة نموذج.'))); return; }
+    final t=await showModalBottomSheet<QueryDocumentSnapshot<Map<String,dynamic>>>(context:context,builder:(c)=>ListView(
+      shrinkWrap:true,children:[const ListTile(title:Text('اختر نموذج الملاحظة')),...snap.docs.map((d)=>ListTile(title:Text(d.data()['title']??''),subtitle:Text(d.data()['description']??''),onTap:()=>Navigator.pop(c,d)))]));
+    if(t==null||!mounted)return;
+    final data=t.data();
+    final fields=(data['fields'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
+    final controllers=<String,TextEditingController>{};
+    for(final f in fields){controllers[f['key']]=TextEditingController();}
+    final form=GlobalKey<FormState>();
+    final title=TextEditingController(text:data['title']??'');
+    final result=await showDialog<Map<String,String>>(context:context,builder:(c)=>AlertDialog(
+      title:Text(data['title']??'تفاصيل الملاحظة'),
+      content:SizedBox(width:double.maxFinite,child:Form(key:form,child:SingleChildScrollView(child:Column(children:[
+        ...fields.map((f)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(
+          controller:controllers[f['key']],minLines:f['multiline']==true?2:1,maxLines:f['multiline']==true?4:1,
+          decoration:InputDecoration(labelText:f['label']??f['key'],border:const OutlineInputBorder()),
+          validator:f['required']==true?(v)=>(v==null||v.trim().isEmpty)?'مطلوب':null:null))),
+        TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان الملاحظة')),
+        const SizedBox(height:8),
+        Row(children:[
+          Expanded(child:OutlinedButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('الإدخال الصوتي سيتوفر لاحقاً.'))),icon:const Icon(Icons.mic_none),label:const Text('الصوت لاحقاً'))),
+          Expanded(child:OutlinedButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('الكاميرا ستتوفر لاحقاً.'))),icon:const Icon(Icons.camera_alt_outlined),label:const Text('الكاميرا لاحقاً'))),
+        ])
+      ])))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>form.currentState?.validate()==true?Navigator.pop(c,{for(final e in controllers.entries)e.key:e.value.text.trim()}):null,child:const Text('متابعة'))]));
+    final finalTitle=title.text.trim();
+    for(final c in controllers.values){c.dispose();} title.dispose();
+    if(result==null||!mounted)return;
+    var body=data['bodyTemplate'] as String? ?? '';
+    for(final f in fields){final k=f['key'] as String;body=body.replaceAll('{{$k}}',(result[k]??'').isEmpty?'غير محدد':result[k]!);}
+    if(body.trim().isEmpty){body=fields.map((f)=>(f['label']??f['key']).toString()+': '+(result[f['key']]??'')).join('\n');}
+    await sendNote(finalTitle.isEmpty?(data['title']??'ملاحظة ميدانية'):finalTitle,body,t.id,data['title']??'',result);
+  }
+
+  Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values) async {
+    final users=await db.collection('users').where('status',isEqualTo:'active').get();
+    final eligible=users.docs.where((u)=>u.id!=uid&&['admin','supervisor'].contains(u.data()['role'])).toList();
+    final selected=<String>{};
+    final ids=await showDialog<List<String>>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+      title:const Text('تحديد المستلمين'),
+      content:SizedBox(width:double.maxFinite,height:360,child:Column(children:[
+        const Text('يمكن اختيار عدة مشرفين، أو مدير الموقع وحده.'),
+        Expanded(child:ListView(children:eligible.map((u)=>CheckboxListTile(value:selected.contains(u.id),
+          title:Text(u.data()['displayName']??'مستخدم'),subtitle:Text(u.data()['role']=='admin'?'مدير الموقع':'مشرف'),
+          onChanged:(v)=>refresh((){
+            if(v==true){if(u.data()['role']=='admin'){selected..clear()..add(u.id);}else{
+              selected.removeWhere((id)=>eligible.any((x)=>x.id==id&&x.data()['role']=='admin'));
+              if(selected.length<5)selected.add(u.id);
+            }}else{selected.remove(u.id);}
+          }))).toList())),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إلغاء')),FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(c,selected.toList()),child:const Text('إرسال'))])));
+    if(ids==null||ids.isEmpty||!mounted)return;
+    final profile=await db.collection('users').doc(uid).get();
+    final names=eligible.where((u)=>ids.contains(u.id)).map((u)=>u.data()['displayName']??'مستخدم').toList();
+    final ref=db.collection('field_notes').doc();
+    await ref.set({'noteId':ref.id,'title':title,'body':body,'templateId':templateId,'templateTitle':templateTitle,
+      'fieldValues':values,'senderUid':uid,'senderName':profile.data()?['displayName']??'مستخدم',
+      'senderRole':widget.userRole,'recipientUids':ids,'recipientNames':names,
+      'createdAt':FieldValue.serverTimestamp(),'updatedAt':FieldValue.serverTimestamp()});
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال الملاحظة.')));
+  }
+}
+
+class FieldTemplateManager extends StatelessWidget {
+  const FieldTemplateManager({super.key});
+  @override
+  Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('إدارة نماذج الملاحظات')),
+    floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(context),icon:const Icon(Icons.add),label:const Text('إضافة نموذج')),
+    body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('field_note_templates').orderBy('title').snapshots(),builder:(c,s){
+      if(!s.hasData)return const Center(child:CircularProgressIndicator());
+      return ListView(children:s.data!.docs.map((d)=>ListTile(title:Text(d.data()['title']??''),subtitle:Text(d.data()['description']??''),
+        trailing:PopupMenuButton<String>(onSelected:(v)=>v=='edit'?edit(context,d):delete(context,d),itemBuilder:(_)=>const [
+          PopupMenuItem(value:'edit',child:Text('تعديل')),PopupMenuItem(value:'delete',child:Text('حذف'))]))).toList());
+    }));
+
+  static Future<void> edit(BuildContext context,[QueryDocumentSnapshot<Map<String,dynamic>>? old]) async {
+    final d=old?.data()??{};
+    final title=TextEditingController(text:d['title']??''),desc=TextEditingController(text:d['description']??''),
+      labels=TextEditingController(text:((d['fields'] as List? ?? []).whereType<Map>().map((e)=>e['label']??'').join('، '))),
+      body=TextEditingController(text:d['bodyTemplate']??'');
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(old==null?'نموذج جديد':'تعديل النموذج'),
+      content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
+        TextField(controller:title,decoration:const InputDecoration(labelText:'اسم النموذج')),
+        TextField(controller:desc,decoration:const InputDecoration(labelText:'وصف مختصر')),
+        TextField(controller:labels,decoration:const InputDecoration(labelText:'الحقول مفصولة بفواصل',helperText:'الاسم، العمر، المنطقة، وقت الوصول، الحالة، المرافقون')),
+        TextField(controller:body,minLines:4,maxLines:8,decoration:const InputDecoration(labelText:'نص النموذج، استخدم {{name}} و{{age}}')),
+      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:title.text.trim().isEmpty||labels.text.trim().isEmpty?null:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
+    if(ok==true&&context.mounted){
+      final names=labels.text.split('،').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList();
+      const keys=['name','age','residence','event_location','event_time','condition','companions','details'];
+      final fs=<Map<String,dynamic>>[];
+      for(var i=0;i<names.length;i++){fs.add({'key':i<keys.length?keys[i]:'field_'+(i+1).toString(),'label':names[i],'required':false,'multiline':names[i].contains('تفاصيل')||names[i].contains('حالة')});}
+      final payload={'title':title.text.trim(),'description':desc.text.trim(),'fields':fs,'bodyTemplate':body.text.trim(),'active':true,'updatedAt':FieldValue.serverTimestamp(),
+        if(old==null)'createdAt':FieldValue.serverTimestamp(),'createdBy':FirebaseAuth.instance.currentUser?.uid};
+      final col=FirebaseFirestore.instance.collection('field_note_templates');
+      if(old==null){await col.add(payload);}else{await old.reference.update(payload);}
+    }
+    title.dispose();desc.dispose();labels.dispose();body.dispose();
+  }
+  static Future<void> delete(BuildContext context,QueryDocumentSnapshot<Map<String,dynamic>> doc) async {
+    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('حذف النموذج؟'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حذف'))]));
+    if(yes==true)await doc.reference.delete();
+  }
+}
+
+class FieldNoteDetail extends StatefulWidget {
+  const FieldNoteDetail({super.key,required this.note});
+  final QueryDocumentSnapshot<Map<String,dynamic>> note;
+  @override
+  State<FieldNoteDetail> createState()=>_FieldNoteDetailState();
+}
+class _FieldNoteDetailState extends State<FieldNoteDetail>{
+  final comment=TextEditingController();bool busy=false;
+  @override
+  void dispose(){comment.dispose();super.dispose();}
+  Future<void> send()async{
+    final text=comment.text.trim();if(text.isEmpty||busy)return;setState(()=>busy=true);
+    try{
+      final uid=FirebaseAuth.instance.currentUser!.uid;
+      final p=await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final ref=widget.note.reference.collection('comments').doc();
+      await ref.set({'commentId':ref.id,'senderUid':uid,'senderName':p.data()?['displayName']??'مستخدم',
+        'senderRole':p.data()?['role']??'','body':text,'createdAt':FieldValue.serverTimestamp()});
+      comment.clear();
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override
+  Widget build(BuildContext context){
+    final d=widget.note.data();
+    return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة')),body:Column(children:[
+      Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
+        Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(d['title']??'ملاحظة ميدانية',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+          const SizedBox(height:10),Text(d['body']??'',style:const TextStyle(fontSize:16,height:1.8)),
+          const Divider(),Text('المرسل: '+(d['senderName']??'')),
+          Text('المستلمون: '+((d['recipientNames'] as List? ?? []).join('، '))),
+        ]))),
+        const SizedBox(height:12),const Text('الردود والتعليقات',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+        StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:widget.note.reference.collection('comments').orderBy('createdAt').snapshots(),builder:(c,s){
+          if(!s.hasData)return const Center(child:CircularProgressIndicator());
+          return Column(children:s.data!.docs.map((x){final v=x.data();return Card(child:ListTile(title:Text(v['senderName']??'مستخدم'),subtitle:Text((v['body']??'')+'\n'+(v['createdAt'] is Timestamp?DateFormat('yyyy/MM/dd HH:mm').format((v['createdAt'] as Timestamp).toDate().toLocal()):''))));}).toList());
+        }),
+      ])),
+      SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+        Expanded(child:TextField(controller:comment,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'اكتب رداً أو تعليقاً للمرسل...',border:OutlineInputBorder()))),
+        IconButton.filled(onPressed:busy?null:send,icon:const Icon(Icons.send)),
+      ]))),
+    ]));
+  }
+}
