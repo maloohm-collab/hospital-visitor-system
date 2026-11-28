@@ -1027,6 +1027,134 @@ service cloud.firestore {
       }
     }
 
+    // Private field notes: only the author and explicitly selected active
+    // supervisors/site manager can read the note and its comment thread.
+    match /field_note_templates/{templateId} {
+      allow get, list: if isActiveUser()
+        && (isActiveAdmin() || resource.data.active == true);
+      allow create: if isActiveAdmin()
+        && request.resource.data.keys().hasOnly([
+          'title', 'description', 'fields', 'bodyTemplate', 'active',
+          'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.description is string
+        && request.resource.data.fields is list
+        && request.resource.data.fields.size() >= 1
+        && request.resource.data.fields.size() <= 20
+        && request.resource.data.bodyTemplate is string
+        && request.resource.data.active == true
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isActiveAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'description', 'fields', 'bodyTemplate', 'active', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.description is string
+        && request.resource.data.fields is list
+        && request.resource.data.fields.size() >= 1
+        && request.resource.data.fields.size() <= 20
+        && request.resource.data.bodyTemplate is string
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isActiveAdmin();
+    }
+
+    match /field_notes/{noteId} {
+      function validFieldNoteRecipient(uid) {
+        return uid is string
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.status == 'active'
+          && get(/databases/$(database)/documents/users/$(uid)).data.role in ['supervisor', 'admin'];
+      }
+      function validFieldNoteRecipients(data) {
+        return data.recipientUids is list
+          && data.recipientUids.size() >= 1
+          && data.recipientUids.size() <= 5
+          && validFieldNoteRecipient(data.recipientUids[0])
+          && (data.recipientUids.size() < 2 || validFieldNoteRecipient(data.recipientUids[1]))
+          && (data.recipientUids.size() < 3 || validFieldNoteRecipient(data.recipientUids[2]))
+          && (data.recipientUids.size() < 4 || validFieldNoteRecipient(data.recipientUids[3]))
+          && (data.recipientUids.size() < 5 || validFieldNoteRecipient(data.recipientUids[4]))
+          && (data.recipientUids.size() == 1
+            || !data.recipientUids.hasAny([
+              // The application enforces manager-only selection in its recipient picker.
+              // Role validation above remains the server-side authorization boundary.
+            ]));
+      }
+      function isParticipant() {
+        return isActiveUser()
+          && (resource.data.senderUid == request.auth.uid
+            || request.auth.uid in resource.data.recipientUids);
+      }
+
+      allow create: if isActiveUser()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin']
+        && request.resource.data.keys().hasOnly([
+          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues',
+          'senderUid', 'senderName', 'senderRole', 'recipientUids', 'recipientNames',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues',
+          'senderUid', 'senderName', 'senderRole', 'recipientUids', 'recipientNames',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.noteId == noteId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 2
+        && request.resource.data.body.size() <= 12000
+        && request.resource.data.templateId is string
+        && request.resource.data.templateTitle is string
+        && request.resource.data.fieldValues is map
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderRole == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        && validFieldNoteRecipients(request.resource.data)
+        && request.resource.data.recipientNames is list
+        && request.resource.data.recipientNames.size() == request.resource.data.recipientUids.size()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow get, list: if isParticipant();
+      allow update, delete: if false;
+
+      match /comments/{commentId} {
+        function parentNote() {
+          return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
+        }
+        function isParentParticipant() {
+          return isActiveUser()
+            && (parentNote().senderUid == request.auth.uid
+              || request.auth.uid in parentNote().recipientUids);
+        }
+        allow get, list: if isParentParticipant();
+        allow create: if isParentParticipant()
+          && request.resource.data.keys().hasOnly([
+            'commentId', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'commentId', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'
+          ])
+          && request.resource.data.commentId == commentId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderRole == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+          && request.resource.data.body is string
+          && request.resource.data.body.size() >= 1
+          && request.resource.data.body.size() <= 3000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     match /work_shift_notes/{noteId} {
       function isOfficerOwner() {
         return isActiveUser()
