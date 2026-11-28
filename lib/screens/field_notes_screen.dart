@@ -277,10 +277,30 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[if(widget.canEdit)IconButton(tooltip:'تعديل الملاحظة',icon:const Icon(Icons.edit_outlined),onPressed:editNote)]),body:Column(children:[
       Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Text(d['title']??'ملاحظة ميدانية',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
-          const SizedBox(height:10),Text(d['body']??'',style:const TextStyle(fontSize:16,height:1.8)),
-          const Divider(),Text('المرسل: '+(d['senderName']??'')),
+          const Center(child:Text('تقرير ملاحظة ميدانية',style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,letterSpacing:.4))),
+          const Divider(height:24,thickness:1.5),
+          Text(d['title']??'ملاحظة ميدانية',textAlign:TextAlign.center,style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900)),
+          const SizedBox(height:14),
+          if((d['fieldValues'] as Map? ?? {}).isNotEmpty)
+            ...((d['fieldValues'] as Map).entries.map((entry)=>Padding(
+              padding:const EdgeInsets.symmetric(vertical:5),
+              child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                SizedBox(width:112,child:Text(entry.key.toString(),style:const TextStyle(fontWeight:FontWeight.w800))),
+                const Text(':  '),
+                Expanded(child:Text(entry.value.toString(),style:const TextStyle(height:1.6))),
+              ]),
+            ))),
+          if((d['fieldValues'] as Map? ?? {}).isNotEmpty) const Divider(height:22),
+          const Text('تفاصيل الملاحظة',style:TextStyle(fontSize:15,fontWeight:FontWeight.w900)),
+          const SizedBox(height:7),
+          Container(width:double.infinity,padding:const EdgeInsets.all(12),
+            decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.35),borderRadius:BorderRadius.circular(10)),
+            child:Text(d['body']??'',style:const TextStyle(fontSize:16,height:1.9))),
+          const Divider(height:26),
+          Text('المرسل: '+(d['senderName']??'')),
           Text('المستلمون: '+((d['recipientNames'] as List? ?? []).join('، '))),
+          if(d['createdAt'] is Timestamp)
+            Text('تاريخ الإرسال: '+DateFormat('yyyy/MM/dd  HH:mm').format((d['createdAt'] as Timestamp).toDate().toLocal())),
         ]))),
         const SizedBox(height:12),const Text('الردود والتعليقات',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:widget.note.reference.collection('comments').orderBy('createdAt').snapshots(),builder:(c,s){
