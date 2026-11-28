@@ -37,6 +37,7 @@ import 'staff_duty_history_screen.dart';
 import 'founder_screen.dart';
 import 'garage_violations_screen.dart';
 import 'work_site_notes_screen.dart';
+import 'field_notes_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, this.userRole = 'security_officer'});
@@ -221,6 +222,14 @@ class DashboardScreen extends StatelessWidget {
       ]);
     } else if (userRole == 'supervisor') {
       actions.add(_AdminAction(
+        icon: Icons.assignment_turned_in_rounded,
+        title: 'الملاحظات الميدانية',
+        color: const Color(0xFF087E78),
+        onTap: () => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => const FieldNotesScreen(userRole: 'supervisor'),
+        )),
+      ));
+      actions.add(_AdminAction(
         icon: Icons.campaign_rounded,
         title: 'التعليمات والمراسلات',
         color: const Color(0xFF6D3FA8),
@@ -378,6 +387,13 @@ class DashboardScreen extends StatelessWidget {
         actionTitles: const ['التعليمات والمراسلات'],
       ),
       _ActionCategory(
+        icon: Icons.assignment_turned_in_outlined,
+        title: 'الملاحظات الميدانية',
+        subtitle: 'إنشاء الملاحظات الميدانية واستقبالها والرد عليها',
+        color: const Color(0xFF087E78),
+        actionTitles: const ['الملاحظات الميدانية'],
+      ),
+      _ActionCategory(
         icon: Icons.picture_as_pdf_outlined,
         title: 'كشوف المناوبة',
         subtitle: 'الاطلاع على كشوف المناوبات الحالية والسابقة',
@@ -424,6 +440,13 @@ class DashboardScreen extends StatelessWidget {
         subtitle: 'الاطلاع على التقارير المرفوعة وسجل الموظفين والتقارير السابقة',
         color: const Color(0xFF6D3FA8),
         actionTitles: const ['تقارير الإدارة', 'سجل الموظفين والتقارير'],
+      ),
+      _ActionCategory(
+        icon: Icons.assignment_turned_in_outlined,
+        title: 'الملاحظات الميدانية',
+        subtitle: 'إنشاء الملاحظات الميدانية وإدارة نماذجها ومتابعة الردود',
+        color: const Color(0xFF087E78),
+        actionTitles: const ['الملاحظات الميدانية'],
       ),
       _ActionCategory(
         icon: Icons.message_outlined,
@@ -593,6 +616,14 @@ class DashboardScreen extends StatelessWidget {
           builder: (context, snapshot) {
             final pending = snapshot.data?.docs.length ?? 0;
             final actions = <_AdminAction>[
+              _AdminAction(
+                icon: Icons.assignment_turned_in_rounded,
+                title: 'الملاحظات الميدانية',
+                color: const Color(0xFF087E78),
+                onTap: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const FieldNotesScreen(userRole: 'admin'),
+                )),
+              ),
               _AdminAction(
                 icon: Icons.mark_chat_unread_rounded,
                 title: 'التعليمات والمراسلات',
