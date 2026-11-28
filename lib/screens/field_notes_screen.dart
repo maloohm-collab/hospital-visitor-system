@@ -142,7 +142,10 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       content:SizedBox(width:double.maxFinite,height:390,child:Column(children:[
         CheckboxListTile(value:selected.contains(allSupervisors),title:const Text('جميع المشرفين'),
           subtitle:Text('إرسال نسخة لكل المشرفين النشطين ('+supervisors.length.toString()+')'),
-          onChanged:(v)=>refresh(()=>{selected.clear(),if(v==true)selected.add(allSupervisors)})),
+          onChanged:(v)=>refresh(() {
+            selected.clear();
+            if(v==true) selected.add(allSupervisors);
+          })),
         const Divider(),
         Expanded(child:ListView(children:eligible.map((u)=>CheckboxListTile(value:selected.contains(u.id),
           title:Text(u.data()['displayName']??'مستخدم'),subtitle:Text(u.data()['role']=='admin'?'مدير الموقع':'مشرف'),
@@ -294,7 +297,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           const Text('تفاصيل الملاحظة',style:TextStyle(fontSize:15,fontWeight:FontWeight.w900)),
           const SizedBox(height:7),
           Container(width:double.infinity,padding:const EdgeInsets.all(12),
-            decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha:.35),borderRadius:BorderRadius.circular(10)),
+            decoration:BoxDecoration(color:Colors.grey.shade100,borderRadius:BorderRadius.circular(10)),
             child:Text(d['body']??'',style:const TextStyle(fontSize:16,height:1.9))),
           const Divider(height:26),
           Text('المرسل: '+(d['senderName']??'')),
