@@ -224,7 +224,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
             decoration:InputDecoration(labelText:field['label']??'البيان',
               helperText:field['instruction']??'',hintText:field['example']??''),
           ))),
-        ])))),
+        ]))),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(editContext),child:const Text('إلغاء')),
           FilledButton(onPressed:()=>Navigator.pop(editContext,{
