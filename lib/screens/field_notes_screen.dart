@@ -66,7 +66,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
             data['title']??'',data['description']??'',data['bodyTemplate']??'',fields,keywords,
           ].join(' '));
           if(query.isEmpty)return true;
-          return query.split(RegExp(r'\\s+')).every(searchable.contains);
+          return query.split(RegExp(r'\s+')).every(searchable.contains);
         }).toList();
         return SafeArea(child:Padding(
           padding:EdgeInsets.only(bottom:MediaQuery.of(sheetContext).viewInsets.bottom),
@@ -159,10 +159,10 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
 
 String _normalizeTemplateSearchText(String value) {
   return value.toLowerCase()
-      .replaceAll(RegExp(r'[\\u064B-\\u065F\\u0670]'), '')
+      .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
       .replaceAll('أ','ا').replaceAll('إ','ا').replaceAll('آ','ا')
       .replaceAll('ى','ي').replaceAll('ة','ه')
-      .replaceAll(RegExp(r'\\s+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 }
 
