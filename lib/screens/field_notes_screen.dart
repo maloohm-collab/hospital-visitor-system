@@ -138,38 +138,89 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       body=body.replaceAll('{{$k}}',value);body=body.replaceAll('{{$label}}',value);}
     if(body.trim().isEmpty){body=fields.map((f)=>(f['label']??f['key']).toString()+': '+(result[f['key']]??'')).join('\n');}
     final noteTitle=finalTitle.isEmpty?(data['title']??'ملاحظة ميدانية'):finalTitle;
+    var reportValues=Map<String,String>.from(result);
+    var reportTitle=noteTitle;
+    String composeBody(Map<String,String> values) {
+      var text=data['bodyTemplate'] as String? ?? '';
+      for(final field in fields) {
+        final key=field['key'] as String;
+        final label=(field['label']??key).toString();
+        final value=(values[key]??'').trim().isEmpty?'غير محدد':values[key]!;
+        text=text.replaceAll('{{$key}}',value);
+        text=text.replaceAll('{{$label}}',value);
+      }
+      if(text.trim().isEmpty) {
+        text=fields.map((field)=>(field['label']??'').toString()+': '+(values[field['key']]??'')).join('\\n');
+      }
+      return text;
+    }
+    var reportBody=composeBody(reportValues);
     final previewTime=DateTime.now();
-    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
-      title:const Text('معاينة التقرير'),
-      content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Container(
-        color:Colors.white,padding:const EdgeInsets.all(16),child:DefaultTextStyle(
-          style:const TextStyle(color:Colors.black,fontSize:15,height:1.65),child:Column(
-            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              const Text('مستشفى الزرقاء الحكومي الجديد',textAlign:TextAlign.center,
-                style:TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.bold)),
-              const Text('شركة الصخرة للخدمات والاستشارات الأمنية',textAlign:TextAlign.center,
-                style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)),
-              const SizedBox(height:12),
-              Text(noteTitle,textAlign:TextAlign.center,
-                style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
-              const SizedBox(height:10),
-              Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
-              Text('الوقت: '+DateFormat('hh:mm a').format(previewTime)),
-              const Divider(color:Colors.black54,height:22),
-              ...fields.where((field){final label=(field['label']??'').toString();
-                return label.contains('اسم')||label.contains('العمر')||label.contains('سكن')||label.contains('منطقة');
-              }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
-                (field['label']??'').toString()+': '+(result[field['key']]??'غير محدد'),
-                style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)))),
-              const Divider(color:Colors.black54,height:22),
-              Text(body,style:const TextStyle(color:Colors.black,fontSize:16,height:1.8)),
-            ]))))),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('تعديل البيانات')),
-        FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('تأكيد ومتابعة')),
-      ]));
-    if(confirmed!=true||!mounted)return;
-    await sendNote(noteTitle,body,t.id,data['title']??'',result,fields,data['bodyTemplate']??'');
+    while(mounted) {
+      final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+        title:const Text('معاينة التقرير'),
+        content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Container(
+          color:Colors.white,padding:const EdgeInsets.all(16),child:DefaultTextStyle(
+            style:const TextStyle(color:Colors.black,fontSize:15,height:1.65),child:Column(
+              crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                const Text('مستشفى الزرقاء الحكومي الجديد',textAlign:TextAlign.center,
+                  style:TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.bold)),
+                const Text('شركة الصخرة للخدمات والاستشارات الأمنية',textAlign:TextAlign.center,
+                  style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)),
+                const SizedBox(height:12),
+                Text(reportTitle,textAlign:TextAlign.center,
+                  style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
+                const SizedBox(height:10),
+                Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
+                Text('الوقت: '+DateFormat('hh:mm a').format(previewTime)),
+                const Divider(color:Colors.black54,height:22),
+                ...fields.where((field){final label=(field['label']??'').toString();
+                  return label.contains('اسم')||label.contains('العمر')||label.contains('سكن')||label.contains('منطقة');
+                }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
+                  (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                  style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)))),
+                const Divider(color:Colors.black54,height:22),
+                Text(reportBody,style:const TextStyle(color:Colors.black,fontSize:16,height:1.8)),
+              ]))))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('تعديل البيانات')),
+          FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('تأكيد ومتابعة')),
+        ]));
+      if(confirmed==true) break;
+      if(!mounted)return;
+      final editControllers=<String,TextEditingController>{
+        for(final field in fields)
+          field['key'] as String:TextEditingController(text:reportValues[field['key']]??'')
+      };
+      final editTitle=TextEditingController(text:reportTitle);
+      final edited=await showDialog<Map<String,String>>(context:context,builder:(editContext)=>AlertDialog(
+        title:const Text('تعديل بيانات التقرير'),
+        content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
+          TextField(controller:editTitle,decoration:const InputDecoration(labelText:'عنوان التقرير')),
+          ...fields.map((field)=>Padding(padding:const EdgeInsets.only(top:10),child:TextField(
+            controller:editControllers[field['key']],minLines:field['multiline']==true?2:1,
+            maxLines:field['multiline']==true?4:1,
+            decoration:InputDecoration(labelText:field['label']??'البيان',
+              helperText:field['instruction']??'',hintText:field['example']??''),
+          ))),
+        ])))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(editContext),child:const Text('إلغاء')),
+          FilledButton(onPressed:()=>Navigator.pop(editContext,{
+            '__title__':editTitle.text.trim(),
+            for(final entry in editControllers.entries)entry.key:entry.value.text.trim()
+          }),child:const Text('حفظ التعديلات')),
+        ]));
+      for(final controller in editControllers.values){controller.dispose();}
+      editTitle.dispose();
+      if(edited==null)return;
+      reportTitle=edited['__title__']??reportTitle;
+      edited.remove('__title__');
+      reportValues=edited;
+      reportBody=composeBody(reportValues);
+    }
+    if(!mounted)return;
+    await sendNote(reportTitle,reportBody,t.id,data['title']??'',reportValues,fields,data['bodyTemplate']??'');
   }
 
   Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values,List<Map<String,dynamic>> fieldDefinitions,String bodyTemplate) async {
@@ -351,7 +402,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
             ...((d['fieldValues'] as Map).entries.map((entry)=>Padding(
               padding:const EdgeInsets.symmetric(vertical:5),
               child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                SizedBox(width:112,child:Text(((d['fieldDefinitions'] as List? ?? []).whereType<Map>().where((field)=>field['key']==entry.key).map((field)=>field['label']).firstOrNull ?? entry.key).toString(),style:const TextStyle(color:Colors.black,fontWeight:FontWeight.w700))),
+                SizedBox(width:112,child:Text(((d['fieldDefinitions'] as List? ?? []).whereType<Map>().firstWhere((field)=>field['key']==entry.key,orElse:()=>{'label':entry.key})['label']).toString(),style:const TextStyle(color:Colors.black,fontWeight:FontWeight.w700))),
                 const Text(':  '),
                 Expanded(child:Text(entry.value.toString(),style:const TextStyle(height:1.6))),
               ]),
