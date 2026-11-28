@@ -1132,7 +1132,16 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
 
       allow get, list: if isParticipant();
-      allow update, delete: if false;
+      allow update: if isActiveUser()
+        && (resource.data.senderUid == request.auth.uid || isActiveAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'updatedAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 2
+        && request.resource.data.body.size() <= 12000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
 
       match /comments/{commentId} {
         function parentNote() {
