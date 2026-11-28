@@ -53,8 +53,48 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     final snap=await db.collection('field_note_templates').where('active',isEqualTo:true).get();
     if (!mounted) return;
     if (snap.docs.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لا توجد نماذج بعد. اطلب من مدير الموقع إضافة نموذج.'))); return; }
-    final t=await showModalBottomSheet<QueryDocumentSnapshot<Map<String,dynamic>>>(context:context,builder:(c)=>ListView(
-      shrinkWrap:true,children:[const ListTile(title:Text('اختر نموذج الملاحظة')),...snap.docs.map((d)=>ListTile(title:Text(d.data()['title']??''),subtitle:Text(d.data()['description']??''),onTap:()=>Navigator.pop(c,d)))]));
+    final searchController=TextEditingController();
+    final t=await showModalBottomSheet<QueryDocumentSnapshot<Map<String,dynamic>>>(context:context,isScrollControlled:true,
+      builder:(sheetContext)=>StatefulBuilder(builder:(sheetContext,refresh){
+        final query=_normalizeTemplateSearchText(searchController.text.trim());
+        final matches=snap.docs.where((doc){
+          final data=doc.data();
+          final fields=(data['fields'] as List? ?? []).whereType<Map>()
+              .map((field)=>'${field['label']??''} ${field['key']??''}').join(' ');
+          final keywords=(data['keywords'] as List? ?? []).join(' ');
+          final searchable=_normalizeTemplateSearchText([
+            data['title']??'',data['description']??'',data['bodyTemplate']??'',fields,keywords,
+          ].join(' '));
+          if(query.isEmpty)return true;
+          return query.split(RegExp(r'\\s+')).every(searchable.contains);
+        }).toList();
+        return SafeArea(child:Padding(
+          padding:EdgeInsets.only(bottom:MediaQuery.of(sheetContext).viewInsets.bottom),
+          child:Column(mainAxisSize:MainAxisSize.min,children:[
+            const ListTile(title:Text('اختر نموذج الملاحظة')),
+            Padding(padding:const EdgeInsets.fromLTRB(16,0,16,12),child:TextField(
+              controller:searchController,
+              onChanged:(_)=>refresh(),
+              textInputAction:TextInputAction.search,
+              decoration:InputDecoration(
+                hintText:'ابحث بالعنوان أو الوصف أو كلمة مفتاحية...',
+                prefixIcon:const Icon(Icons.search),
+                suffixIcon:searchController.text.isEmpty?null:IconButton(
+                  icon:const Icon(Icons.close),onPressed:(){searchController.clear();refresh();}),
+                border:const OutlineInputBorder(),
+              ),
+            )),
+            Flexible(child:matches.isEmpty
+              ?const Padding(padding:EdgeInsets.all(24),child:Text('لا توجد نماذج مطابقة لبحثك.'))
+              :ListView(shrinkWrap:true,children:matches.map((d)=>ListTile(
+                title:Text(d.data()['title']??''),
+                subtitle:Text(d.data()['description']??''),
+                onTap:()=>Navigator.pop(sheetContext,d),
+              )).toList())),
+          ]),
+        ));
+      }));
+    searchController.dispose();
     if(t==null||!mounted)return;
     final data=t.data();
     final fields=(data['fields'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
@@ -115,6 +155,15 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       'createdAt':FieldValue.serverTimestamp(),'updatedAt':FieldValue.serverTimestamp()});
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال الملاحظة.')));
   }
+}
+
+String _normalizeTemplateSearchText(String value) {
+  return value.toLowerCase()
+      .replaceAll(RegExp(r'[\\u064B-\\u065F\\u0670]'), '')
+      .replaceAll('أ','ا').replaceAll('إ','ا').replaceAll('آ','ا')
+      .replaceAll('ى','ي').replaceAll('ة','ه')
+      .replaceAll(RegExp(r'\\s+'), ' ')
+      .trim();
 }
 
 class FieldTemplateManager extends StatelessWidget {
