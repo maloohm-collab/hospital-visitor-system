@@ -44,7 +44,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
           title: Text(v['title'] ?? 'ملاحظة ميدانية'),
           subtitle: Text((v['body'] ?? '') + '\n' + (incoming ? 'من: ' : 'إلى: ') +
             (incoming ? (v['senderName'] ?? '') : ((v['recipientNames'] as List? ?? []).join('، ')))),
-          isThreeLine: true, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FieldNoteDetail(note:d)))));
+          isThreeLine: true, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FieldNoteDetail(note:d, canEdit: d.data()['senderUid'] == uid || admin)))));
       }).toList());
     });
   }
@@ -162,8 +162,9 @@ class FieldTemplateManager extends StatelessWidget {
 }
 
 class FieldNoteDetail extends StatefulWidget {
-  const FieldNoteDetail({super.key,required this.note});
+  const FieldNoteDetail({super.key,required this.note,required this.canEdit});
   final QueryDocumentSnapshot<Map<String,dynamic>> note;
+  final bool canEdit;
   @override
   State<FieldNoteDetail> createState()=>_FieldNoteDetailState();
 }
@@ -171,6 +172,26 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   final comment=TextEditingController();bool busy=false;
   @override
   void dispose(){comment.dispose();super.dispose();}
+  Future<void> editNote() async {
+    final data=widget.note.data();
+    final title=TextEditingController(text:data['title']??'');
+    final body=TextEditingController(text:data['body']??'');
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('تعديل الملاحظة'),
+      content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
+        TextField(controller:title,decoration:const InputDecoration(labelText:'العنوان')),
+        TextField(controller:body,minLines:6,maxLines:12,decoration:const InputDecoration(labelText:'نص الملاحظة')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ التعديل'))],
+    ));
+    if(ok==true){
+      await widget.note.reference.update({'title':title.text.trim(),'body':body.text.trim(),'updatedAt':FieldValue.serverTimestamp()});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم تحديث الملاحظة.')));
+    }
+    title.dispose();body.dispose();
+  }
+
   Future<void> send()async{
     final text=comment.text.trim();if(text.isEmpty||busy)return;setState(()=>busy=true);
     try{
@@ -185,7 +206,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   @override
   Widget build(BuildContext context){
     final d=widget.note.data();
-    return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة')),body:Column(children:[
+    return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[if(widget.canEdit)IconButton(tooltip:'تعديل الملاحظة',icon:const Icon(Icons.edit_outlined),onPressed:editNote)]),body:Column(children:[
       Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(d['title']??'ملاحظة ميدانية',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
