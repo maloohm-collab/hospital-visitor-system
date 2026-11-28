@@ -182,12 +182,14 @@ class FieldTemplateManager extends StatelessWidget {
     final d=old?.data()??{};
     final title=TextEditingController(text:d['title']??''),desc=TextEditingController(text:d['description']??''),
       labels=TextEditingController(text:((d['fields'] as List? ?? []).whereType<Map>().map((e)=>e['label']??'').join('، '))),
+      keywords=TextEditingController(text:((d['keywords'] as List? ?? []).join('، '))),
       body=TextEditingController(text:d['bodyTemplate']??'');
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(old==null?'نموذج جديد':'تعديل النموذج'),
       content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
         TextField(controller:title,decoration:const InputDecoration(labelText:'اسم النموذج')),
         TextField(controller:desc,decoration:const InputDecoration(labelText:'وصف مختصر')),
         TextField(controller:labels,decoration:const InputDecoration(labelText:'الحقول مفصولة بفواصل',helperText:'الاسم، العمر، المنطقة، وقت الوصول، الحالة، المرافقون')),
+        TextField(controller:keywords,decoration:const InputDecoration(labelText:'كلمات مفتاحية للبحث',helperText:'مثال: دهس، إصابة، طوارئ، نقل، حالة حرجة')),
         TextField(controller:body,minLines:4,maxLines:8,decoration:const InputDecoration(labelText:'نص النموذج، استخدم {{name}} و{{age}}')),
       ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
         FilledButton(onPressed:()=>Navigator.pop(c,title.text.trim().isNotEmpty&&labels.text.trim().isNotEmpty),child:const Text('حفظ'))]));
@@ -196,12 +198,13 @@ class FieldTemplateManager extends StatelessWidget {
       const keys=['name','age','residence','event_location','event_time','condition','companions','details'];
       final fs=<Map<String,dynamic>>[];
       for(var i=0;i<names.length;i++){fs.add({'key':i<keys.length?keys[i]:'field_'+(i+1).toString(),'label':names[i],'required':false,'multiline':names[i].contains('تفاصيل')||names[i].contains('حالة')});}
-      final payload={'title':title.text.trim(),'description':desc.text.trim(),'fields':fs,'bodyTemplate':body.text.trim(),'active':true,'updatedAt':FieldValue.serverTimestamp(),
+      final keywordList=keywords.text.split(RegExp(r'[،,]')).map((e)=>e.trim()).where((e)=>e.isNotEmpty).toSet().toList();
+      final payload={'title':title.text.trim(),'description':desc.text.trim(),'fields':fs,'keywords':keywordList,'bodyTemplate':body.text.trim(),'active':true,'updatedAt':FieldValue.serverTimestamp(),
         if(old==null)'createdAt':FieldValue.serverTimestamp(),'createdBy':FirebaseAuth.instance.currentUser?.uid};
       final col=FirebaseFirestore.instance.collection('field_note_templates');
       if(old==null){await col.add(payload);}else{await old.reference.update(payload);}
     }
-    title.dispose();desc.dispose();labels.dispose();body.dispose();
+    title.dispose();desc.dispose();labels.dispose();keywords.dispose();body.dispose();
   }
   static Future<void> delete(BuildContext context,QueryDocumentSnapshot<Map<String,dynamic>> doc) async {
     final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('حذف النموذج؟'),
