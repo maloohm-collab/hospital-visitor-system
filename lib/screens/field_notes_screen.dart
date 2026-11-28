@@ -31,16 +31,20 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
   );
 
   Widget list(bool incoming) {
-    final q = incoming
-      ? db.collection('field_notes').where(Filter.or(
-          Filter('recipientUids', arrayContains: uid),
-          Filter('recipientMode', isEqualTo: 'all_supervisors'),
-        ))
-      : db.collection('field_notes').where('senderUid', isEqualTo: uid);
+    final q = !incoming
+      ? db.collection('field_notes').where('senderUid', isEqualTo: uid)
+      : widget.userRole == 'supervisor'
+        ? db.collection('field_notes').where(Filter.or(
+            Filter('recipientUids', arrayContains: uid),
+            Filter('recipientMode', isEqualTo: 'all_supervisors'),
+          ))
+        : db.collection('field_notes').where('recipientUids', arrayContains: uid);
     return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: q.snapshots(), builder: (c,s) {
       if (s.hasError) return const Center(child: Text('تعذر تحميل الملاحظات.'));
       if (!s.hasData) return const Center(child: CircularProgressIndicator());
-      final docs = s.data!.docs;
+      final docs = s.data!.docs.where((d) => !(incoming
+        && d.data()['senderUid'] == uid
+        && d.data()['recipientMode'] == 'all_supervisors')).toList();
       if (docs.isEmpty) return Center(child: Text(incoming ? 'لا توجد ملاحظات واردة.' : 'لا توجد ملاحظات مرسلة.'));
       return ListView(children: docs.map((d) {
         final v=d.data();
