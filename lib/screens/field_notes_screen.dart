@@ -115,7 +115,10 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       content:SizedBox(width:double.maxFinite,child:Form(key:form,child:SingleChildScrollView(child:Column(children:[
         ...fields.map((f)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(
           controller:controllers[f['key']],minLines:f['multiline']==true?2:1,maxLines:f['multiline']==true?4:1,
-          decoration:InputDecoration(labelText:f['label']??f['key'],border:const OutlineInputBorder()),
+          decoration:InputDecoration(labelText:f['label']??'البيان',
+            hintText:(f['example']??'').toString().isEmpty?'أدخل '+(f['label']??'المعلومة').toString():(f['example']??'').toString(),
+            helperText:(f['instruction']??'').toString().isEmpty?'يرجى إدخال '+(f['label']??'المعلومة').toString()+' بشكل صحيح':(f['instruction']??'').toString(),
+            border:const OutlineInputBorder()),
           validator:f['required']==true?(v)=>(v==null||v.trim().isEmpty)?'مطلوب':null:null))),
         TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان الملاحظة')),
         const SizedBox(height:8),
@@ -130,12 +133,46 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     for(final c in controllers.values){c.dispose();} title.dispose();
     if(result==null||!mounted)return;
     var body=data['bodyTemplate'] as String? ?? '';
-    for(final f in fields){final k=f['key'] as String;body=body.replaceAll('{{$k}}',(result[k]??'').isEmpty?'غير محدد':result[k]!);}
+    for(final f in fields){final k=f['key'] as String;final label=(f['label']??k).toString();
+      final value=(result[k]??'').trim().isEmpty?'غير محدد':result[k]!;
+      body=body.replaceAll('{{$k}}',value);body=body.replaceAll('{{$label}}',value);}
     if(body.trim().isEmpty){body=fields.map((f)=>(f['label']??f['key']).toString()+': '+(result[f['key']]??'')).join('\n');}
-    await sendNote(finalTitle.isEmpty?(data['title']??'ملاحظة ميدانية'):finalTitle,body,t.id,data['title']??'',result);
+    final noteTitle=finalTitle.isEmpty?(data['title']??'ملاحظة ميدانية'):finalTitle;
+    final previewTime=DateTime.now();
+    final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+      title:const Text('معاينة التقرير'),
+      content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Container(
+        color:Colors.white,padding:const EdgeInsets.all(16),child:DefaultTextStyle(
+          style:const TextStyle(color:Colors.black,fontSize:15,height:1.65),child:Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              const Text('مستشفى الزرقاء الحكومي الجديد',textAlign:TextAlign.center,
+                style:TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.bold)),
+              const Text('شركة الصخرة للخدمات والاستشارات الأمنية',textAlign:TextAlign.center,
+                style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)),
+              const SizedBox(height:12),
+              Text(noteTitle,textAlign:TextAlign.center,
+                style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
+              const SizedBox(height:10),
+              Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
+              Text('الوقت: '+DateFormat('hh:mm a').format(previewTime)),
+              const Divider(color:Colors.black54,height:22),
+              ...fields.where((field){final label=(field['label']??'').toString();
+                return label.contains('اسم')||label.contains('العمر')||label.contains('سكن')||label.contains('منطقة');
+              }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
+                (field['label']??'').toString()+': '+(result[field['key']]??'غير محدد'),
+                style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)))),
+              const Divider(color:Colors.black54,height:22),
+              Text(body,style:const TextStyle(color:Colors.black,fontSize:16,height:1.8)),
+            ]))))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('تعديل البيانات')),
+        FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('تأكيد ومتابعة')),
+      ]));
+    if(confirmed!=true||!mounted)return;
+    await sendNote(noteTitle,body,t.id,data['title']??'',result,fields,data['bodyTemplate']??'');
   }
 
-  Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values) async {
+  Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values,List<Map<String,dynamic>> fieldDefinitions,String bodyTemplate) async {
     final users=await db.collection('users').where('status',isEqualTo:'active').get();
     final eligible=users.docs.where((u)=>u.id!=uid&&['admin','supervisor'].contains(u.data()['role'])).toList();
     final supervisors=eligible.where((u)=>u.data()['role']=='supervisor').toList();
@@ -169,7 +206,8 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     final names=broadcast?['جميع المشرفين']:eligible.where((u)=>ids.contains(u.id)).map((u)=>u.data()['displayName']??'مستخدم').toList();
     final ref=db.collection('field_notes').doc();
     await ref.set({'noteId':ref.id,'title':title,'body':body,'templateId':templateId,'templateTitle':templateTitle,
-      'fieldValues':values,'senderUid':uid,'senderName':profile.data()?['displayName']??'مستخدم',
+      'fieldValues':values,'fieldDefinitions':fieldDefinitions,'bodyTemplate':bodyTemplate,
+      'senderUid':uid,'senderName':profile.data()?['displayName']??'مستخدم',
       'senderRole':widget.userRole,'recipientMode':broadcast?'all_supervisors':'selected',
       'recipientUids':ids,'recipientNames':names,
       'createdAt':FieldValue.serverTimestamp(),'updatedAt':FieldValue.serverTimestamp()});
@@ -202,28 +240,39 @@ class FieldTemplateManager extends StatelessWidget {
     final d=old?.data()??{};
     final title=TextEditingController(text:d['title']??''),desc=TextEditingController(text:d['description']??''),
       labels=TextEditingController(text:((d['fields'] as List? ?? []).whereType<Map>().map((e)=>e['label']??'').join('، '))),
+      instructions=TextEditingController(text:((d['fields'] as List? ?? []).whereType<Map>().map((e)=>e['instruction']??'').join('، '))),
+      examples=TextEditingController(text:((d['fields'] as List? ?? []).whereType<Map>().map((e)=>e['example']??'').join('، '))),
       keywords=TextEditingController(text:((d['keywords'] as List? ?? []).join('، '))),
       body=TextEditingController(text:d['bodyTemplate']??'');
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(old==null?'نموذج جديد':'تعديل النموذج'),
       content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
         TextField(controller:title,decoration:const InputDecoration(labelText:'اسم النموذج')),
         TextField(controller:desc,decoration:const InputDecoration(labelText:'وصف مختصر')),
-        TextField(controller:labels,decoration:const InputDecoration(labelText:'الحقول مفصولة بفواصل',helperText:'الاسم، العمر، المنطقة، وقت الوصول، الحالة، المرافقون')),
+        TextField(controller:labels,decoration:const InputDecoration(labelText:'أسماء الحقول الأساسية',helperText:'اكتب أسماء الحقول مفصولة بعلامة ، مثال: اسم المصاب، العمر، منطقة السكن، الموقع، عدد المرافقين')),
+        TextField(controller:instructions,decoration:const InputDecoration(labelText:'تعليمات كل حقل بالترتيب',helperText:'اكتب تعليمات مفصولة بعلامة ، وبنفس ترتيب الحقول')),
+        TextField(controller:examples,decoration:const InputDecoration(labelText:'أمثلة لكل حقل بالترتيب',helperText:'اكتب أمثلة مفصولة بعلامة ، وبنفس ترتيب الحقول')),
         TextField(controller:keywords,decoration:const InputDecoration(labelText:'كلمات مفتاحية للبحث',helperText:'مثال: دهس، إصابة، طوارئ')),
-        TextField(controller:body,minLines:4,maxLines:8,decoration:const InputDecoration(labelText:'نص النموذج، استخدم {{name}} و{{age}}')),
+        TextField(controller:body,minLines:4,maxLines:8,decoration:const InputDecoration(labelText:'الصياغة الداخلية الجاهزة',helperText:'استخدم أسماء الحقول بين قوسين مزدوجين، مثال: {{اسم المصاب}} و{{العمر}}')),
       ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
         FilledButton(onPressed:()=>Navigator.pop(c,title.text.trim().isNotEmpty&&labels.text.trim().isNotEmpty),child:const Text('حفظ'))]));
     if(ok==true&&context.mounted){
       final names=labels.text.split('،').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList();
       const keys=['name','age','residence','event_location','event_time','condition','companions','details'];
       final fs=<Map<String,dynamic>>[];
-      for(var i=0;i<names.length;i++){fs.add({'key':i<keys.length?keys[i]:'field_'+(i+1).toString(),'label':names[i],'required':false,'multiline':names[i].contains('تفاصيل')||names[i].contains('حالة')});}
+      final instructionList=instructions.text.split('،').map((e)=>e.trim()).toList();
+      final exampleList=examples.text.split('،').map((e)=>e.trim()).toList();
+      for(var i=0;i<names.length;i++){fs.add({
+        'key':i<keys.length?keys[i]:'field_'+(i+1).toString(),'label':names[i],
+        'instruction':i<instructionList.length?instructionList[i]:'',
+        'example':i<exampleList.length?exampleList[i]:'',
+        'required':false,'multiline':names[i].contains('تفاصيل')||names[i].contains('حالة')
+      });}
       final payload={'title':title.text.trim(),'description':desc.text.trim(),'fields':fs,'keywords':keywords.text.split('،').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList(),'bodyTemplate':body.text.trim(),'active':true,'updatedAt':FieldValue.serverTimestamp(),
         if(old==null)'createdAt':FieldValue.serverTimestamp(),'createdBy':FirebaseAuth.instance.currentUser?.uid};
       final col=FirebaseFirestore.instance.collection('field_note_templates');
       if(old==null){await col.add(payload);}else{await old.reference.update(payload);}
     }
-    title.dispose();desc.dispose();labels.dispose();keywords.dispose();body.dispose();
+    title.dispose();desc.dispose();labels.dispose();instructions.dispose();examples.dispose();keywords.dispose();body.dispose();
   }
   static Future<void> delete(BuildContext context,QueryDocumentSnapshot<Map<String,dynamic>> doc) async {
     final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('حذف النموذج؟'),
@@ -284,15 +333,25 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[if(widget.canEdit)IconButton(tooltip:'تعديل الملاحظة',icon:const Icon(Icons.edit_outlined),onPressed:editNote)]),body:Column(children:[
       Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          const Center(child:Text('تقرير ملاحظة ميدانية',style:TextStyle(fontSize:13,fontWeight:FontWeight.w800,letterSpacing:.4))),
-          const Divider(height:24,thickness:1.5),
-          Text(d['title']??'ملاحظة ميدانية',textAlign:TextAlign.center,style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900)),
+          const Text('مستشفى الزرقاء الحكومي الجديد',textAlign:TextAlign.center,
+            style:TextStyle(color:Colors.black,fontSize:19,fontWeight:FontWeight.bold)),
+          const Text('شركة الصخرة للخدمات والاستشارات الأمنية',textAlign:TextAlign.center,
+            style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)),
+          const SizedBox(height:10),
+          Text(d['title']??'تقرير ملاحظة ميدانية',textAlign:TextAlign.center,
+            style:const TextStyle(color:Colors.black,fontSize:22,fontWeight:FontWeight.bold)),
+          const SizedBox(height:12),
+          if(d['createdAt'] is Timestamp)
+            Text('التاريخ: '+DateFormat('yyyy/MM/dd').format((d['createdAt'] as Timestamp).toDate().toLocal())+
+              '     الوقت: '+DateFormat('hh:mm a').format((d['createdAt'] as Timestamp).toDate().toLocal()),
+              textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.w600)),
+          const Divider(height:24,thickness:1.2,color:Colors.black),
           const SizedBox(height:14),
           if((d['fieldValues'] as Map? ?? {}).isNotEmpty)
             ...((d['fieldValues'] as Map).entries.map((entry)=>Padding(
               padding:const EdgeInsets.symmetric(vertical:5),
               child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                SizedBox(width:112,child:Text(entry.key.toString(),style:const TextStyle(fontWeight:FontWeight.w800))),
+                SizedBox(width:112,child:Text(((d['fieldDefinitions'] as List? ?? []).whereType<Map>().where((field)=>field['key']==entry.key).map((field)=>field['label']).firstOrNull ?? entry.key).toString(),style:const TextStyle(color:Colors.black,fontWeight:FontWeight.w700))),
                 const Text(':  '),
                 Expanded(child:Text(entry.value.toString(),style:const TextStyle(height:1.6))),
               ]),
@@ -306,8 +365,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           const Divider(height:26),
           Text('المرسل: '+(d['senderName']??'')),
           Text('المستلمون: '+((d['recipientNames'] as List? ?? []).join('، '))),
-          if(d['createdAt'] is Timestamp)
-            Text('تاريخ الإرسال: '+DateFormat('yyyy/MM/dd  HH:mm').format((d['createdAt'] as Timestamp).toDate().toLocal())),
+          
         ]))),
         const SizedBox(height:12),const Text('الردود والتعليقات',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:widget.note.reference.collection('comments').orderBy('createdAt').snapshots(),builder:(c,s){
