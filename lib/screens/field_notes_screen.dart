@@ -150,7 +150,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
         text=text.replaceAll('{{$label}}',value);
       }
       if(text.trim().isEmpty) {
-        text=fields.map((field)=>(field['label']??'').toString()+': '+(values[field['key']]??'')).join('\\n');
+        text=fields.map((field)=>(field['label']??'').toString()+': '+(values[field['key']]??'')).join('\n');
       }
       return text;
     }
@@ -412,7 +412,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           body=body.replaceAll('{{$label}}',value);
         }
         if(body.trim().isEmpty){
-          body=definitions.map((field)=>(field['label']??'').toString()+': '+(values[field['key']]??'')).join('\\n');
+          body=definitions.map((field)=>(field['label']??'').toString()+': '+(values[field['key']]??'')).join('\n');
         }
       }
       await widget.note.reference.update({
