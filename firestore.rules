@@ -1060,6 +1060,8 @@ service cloud.firestore {
         && request.resource.data.fields is list
         && request.resource.data.fields.size() >= 1
         && request.resource.data.fields.size() <= 20
+        && request.resource.data.keywords is list
+        && request.resource.data.keywords.size() <= 30
         && request.resource.data.bodyTemplate is string
         && request.resource.data.active is bool
         && request.resource.data.updatedAt == request.time
@@ -1123,7 +1125,7 @@ service cloud.firestore {
         ])
         && request.resource.data.keys().hasAll([
           'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues',
-          'senderUid', 'senderName', 'senderRole', 'recipientUids', 'recipientNames',
+          'senderUid', 'senderName', 'senderRole', 'recipientMode', 'recipientUids', 'recipientNames',
           'createdAt', 'updatedAt'
         ])
         && request.resource.data.noteId == noteId
