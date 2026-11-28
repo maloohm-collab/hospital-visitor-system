@@ -82,13 +82,13 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
             const ListTile(title:Text('اختر نموذج الملاحظة')),
             Padding(padding:const EdgeInsets.fromLTRB(16,0,16,12),child:TextField(
               controller:searchController,
-              onChanged:(_)=>refresh(),
+              onChanged:(_)=>refresh((){}),
               textInputAction:TextInputAction.search,
               decoration:InputDecoration(
                 hintText:'ابحث بالعنوان أو الوصف أو كلمة مفتاحية...',
                 prefixIcon:const Icon(Icons.search),
                 suffixIcon:searchController.text.isEmpty?null:IconButton(
-                  icon:const Icon(Icons.close),onPressed:(){searchController.clear();refresh();}),
+                  icon:const Icon(Icons.close),onPressed:(){searchController.clear();refresh((){});}),
                 border:const OutlineInputBorder(),
               ),
             )),
