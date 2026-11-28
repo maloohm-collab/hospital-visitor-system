@@ -176,7 +176,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                 const Divider(color:Colors.black54,height:22),
                 ...fields.where((field){final label=(field['label']??'').toString();
                   return label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                    label=='الاسم'||label=='العمر'||label.contains('مكان السكن')||
+                    label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||
                     label.contains('منطقة السكن')||label=='السكن'||label=='المنطقة';
                 }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
                   (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
@@ -184,7 +184,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                 if(fields.any((field){
                   final label=(field['label']??'').toString();
                   final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                    label=='الاسم'||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
+                    label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
                     label=='السكن'||label=='المنطقة';
                   return !main;
                 }))...[
@@ -193,7 +193,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                   ...fields.where((field){
                     final label=(field['label']??'').toString();
                     final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                      label=='الاسم'||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
+                      label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
                       label=='السكن'||label=='المنطقة';
                     return !main;
                   }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
