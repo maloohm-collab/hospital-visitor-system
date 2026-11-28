@@ -141,7 +141,7 @@ class FieldTemplateManager extends StatelessWidget {
         TextField(controller:labels,decoration:const InputDecoration(labelText:'الحقول مفصولة بفواصل',helperText:'الاسم، العمر، المنطقة، وقت الوصول، الحالة، المرافقون')),
         TextField(controller:body,minLines:4,maxLines:8,decoration:const InputDecoration(labelText:'نص النموذج، استخدم {{name}} و{{age}}')),
       ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:title.text.trim().isEmpty||labels.text.trim().isEmpty?null:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));
+        FilledButton(onPressed:()=>Navigator.pop(c,title.text.trim().isNotEmpty&&labels.text.trim().isNotEmpty),child:const Text('حفظ'))]));
     if(ok==true&&context.mounted){
       final names=labels.text.split('،').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList();
       const keys=['name','age','residence','event_location','event_time','condition','companions','details'];
@@ -170,6 +170,9 @@ class FieldNoteDetail extends StatefulWidget {
 }
 class _FieldNoteDetailState extends State<FieldNoteDetail>{
   final comment=TextEditingController();bool busy=false;
+  late Map<String,dynamic> noteData;
+  @override
+  void initState(){super.initState();noteData=Map<String,dynamic>.from(widget.note.data());}
   @override
   void dispose(){comment.dispose();super.dispose();}
   Future<void> editNote() async {
@@ -187,6 +190,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     ));
     if(ok==true){
       await widget.note.reference.update({'title':title.text.trim(),'body':body.text.trim(),'updatedAt':FieldValue.serverTimestamp()});
+      if(mounted)setState(()=>noteData={...noteData,'title':title.text.trim(),'body':body.text.trim()});
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم تحديث الملاحظة.')));
     }
     title.dispose();body.dispose();
@@ -205,7 +209,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   }
   @override
   Widget build(BuildContext context){
-    final d=widget.note.data();
+    final d=noteData;
     return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[if(widget.canEdit)IconButton(tooltip:'تعديل الملاحظة',icon:const Icon(Icons.edit_outlined),onPressed:editNote)]),body:Column(children:[
       Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
