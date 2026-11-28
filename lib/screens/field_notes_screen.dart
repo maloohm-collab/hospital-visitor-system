@@ -349,22 +349,60 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   Future<void> editNote() async {
     final data=widget.note.data();
     final title=TextEditingController(text:data['title']??'');
-    final body=TextEditingController(text:data['body']??'');
+    final definitions=(data['fieldDefinitions'] as List? ?? [])
+        .whereType<Map>().map((item)=>Map<String,dynamic>.from(item)).toList();
+    final values=Map<String,String>.from(
+      (data['fieldValues'] as Map? ?? {}).map((key,value)=>MapEntry(key.toString(),value.toString())));
+    final controllers=<String,TextEditingController>{
+      for(final field in definitions)
+        field['key'] as String:TextEditingController(text:values[field['key']]??'')
+    };
+    final bodyController=TextEditingController(text:data['body']??'');
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
-      title:const Text('تعديل الملاحظة'),
+      title:const Text('تعديل بيانات التقرير'),
       content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
-        TextField(controller:title,decoration:const InputDecoration(labelText:'العنوان')),
-        TextField(controller:body,minLines:6,maxLines:12,decoration:const InputDecoration(labelText:'نص الملاحظة')),
+        TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان التقرير')),
+        if(definitions.isNotEmpty)...definitions.map((field)=>Padding(
+          padding:const EdgeInsets.only(top:10),child:TextField(
+            controller:controllers[field['key']],minLines:field['multiline']==true?2:1,
+            maxLines:field['multiline']==true?4:1,
+            decoration:InputDecoration(labelText:field['label']??'البيان',
+              helperText:field['instruction']??'',hintText:field['example']??''),
+          ))),
+        if(definitions.isEmpty)TextField(controller:bodyController,minLines:6,maxLines:12,
+          decoration:const InputDecoration(labelText:'نص الملاحظة')),
       ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ التعديل'))],
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
+        FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ التعديل')),
+      ],
     ));
     if(ok==true){
-      await widget.note.reference.update({'title':title.text.trim(),'body':body.text.trim(),'updatedAt':FieldValue.serverTimestamp()});
-      if(mounted)setState(()=>noteData={...noteData,'title':title.text.trim(),'body':body.text.trim()});
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم تحديث الملاحظة.')));
+      var body=bodyController.text.trim();
+      final template=data['bodyTemplate'] as String? ?? '';
+      if(definitions.isNotEmpty){
+        body=template;
+        for(final field in definitions){
+          final key=field['key'] as String;
+          final label=(field['label']??key).toString();
+          final value=(controllers[key]?.text.trim().isNotEmpty==true)?controllers[key]!.text.trim():'غير محدد';
+          values[key]=controllers[key]?.text.trim()??'';
+          body=body.replaceAll('{{$key}}',value);
+          body=body.replaceAll('{{$label}}',value);
+        }
+        if(body.trim().isEmpty){
+          body=definitions.map((field)=>(field['label']??'').toString()+': '+(values[field['key']]??'')).join('\\n');
+        }
+      }
+      await widget.note.reference.update({
+        'title':title.text.trim(),'body':body,'fieldValues':values,
+        'updatedAt':FieldValue.serverTimestamp(),
+      });
+      if(mounted)setState(()=>noteData={...noteData,'title':title.text.trim(),'body':body,'fieldValues':values});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم تحديث بيانات التقرير.')));
     }
-    title.dispose();body.dispose();
+    title.dispose();bodyController.dispose();
+    for(final controller in controllers.values){controller.dispose();}
   }
 
   Future<void> send()async{
