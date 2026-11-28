@@ -1119,12 +1119,12 @@ service cloud.firestore {
       allow create: if isActiveUser()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin']
         && request.resource.data.keys().hasOnly([
-          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues',
+          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues', 'fieldDefinitions', 'bodyTemplate',
           'senderUid', 'senderName', 'senderRole', 'recipientMode', 'recipientUids', 'recipientNames',
           'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
-          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues',
+          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues', 'fieldDefinitions', 'bodyTemplate',
           'senderUid', 'senderName', 'senderRole', 'recipientMode', 'recipientUids', 'recipientNames',
           'createdAt', 'updatedAt'
         ])
@@ -1151,7 +1151,8 @@ service cloud.firestore {
       allow get, list: if isParticipant();
       allow update: if isActiveUser()
         && (resource.data.senderUid == request.auth.uid || isActiveAdmin())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'fieldValues', 'updatedAt'])
+        && request.resource.data.fieldValues is map
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 2
         && request.resource.data.body is string
