@@ -172,13 +172,34 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                   style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
                 const SizedBox(height:10),
                 Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
-                Text('الوقت: '+DateFormat('hh:mm a').format(previewTime)),
+                Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                 const Divider(color:Colors.black54,height:22),
                 ...fields.where((field){final label=(field['label']??'').toString();
-                  return label.contains('اسم')||label.contains('العمر')||label.contains('سكن')||label.contains('منطقة');
+                  return label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
+                    label=='الاسم'||label=='العمر'||label.contains('مكان السكن')||
+                    label.contains('منطقة السكن')||label=='السكن'||label=='المنطقة';
                 }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
                   (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
                   style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)))),
+                if(fields.any((field){
+                  final label=(field['label']??'').toString();
+                  final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
+                    label=='الاسم'||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
+                    label=='السكن'||label=='المنطقة';
+                  return !main;
+                }))...[
+                  const Divider(color:Colors.black54,height:22),
+                  const Text('البيانات التفصيلية',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                  ...fields.where((field){
+                    final label=(field['label']??'').toString();
+                    final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
+                      label=='الاسم'||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
+                      label=='السكن'||label=='المنطقة';
+                    return !main;
+                  }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
+                    (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                    style:const TextStyle(color:Colors.black,fontSize:15)))),
+                ],
                 const Divider(color:Colors.black54,height:22),
                 Text(reportBody,style:const TextStyle(color:Colors.black,fontSize:16,height:1.8)),
               ]))))),
@@ -432,7 +453,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           const SizedBox(height:12),
           if(d['createdAt'] is Timestamp)
             Text('التاريخ: '+DateFormat('yyyy/MM/dd').format((d['createdAt'] as Timestamp).toDate().toLocal())+
-              '     الوقت: '+DateFormat('hh:mm a').format((d['createdAt'] as Timestamp).toDate().toLocal()),
+              '     الوقت: '+DateFormat('HH:mm').format((d['createdAt'] as Timestamp).toDate().toLocal()),
               textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.w600)),
           const Divider(height:24,thickness:1.2,color:Colors.black),
           const SizedBox(height:14),
