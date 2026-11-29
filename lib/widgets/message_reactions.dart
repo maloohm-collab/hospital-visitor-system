@@ -17,6 +17,41 @@ class MessageReactions extends StatelessWidget {
   final String contentLabel;
   final bool canReact;
 
+  static Future<void> notifyViewed({
+    required DocumentReference<Map<String, dynamic>> contentRef,
+    required String ownerUid,
+    required String contentLabel,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || ownerUid.isEmpty || ownerUid == user.uid) return;
+    final db = FirebaseFirestore.instance;
+    final ownerProfiles = await db.collection('users')
+        .where(FieldPath.documentId, isEqualTo: ownerUid)
+        .where('status', isEqualTo: 'active')
+        .limit(1)
+        .get();
+    if (ownerProfiles.docs.isEmpty) return;
+    final notification = db.collection('notifications').doc();
+    await notification.set({
+      'notificationId': notification.id,
+      'recipientUid': ownerUid,
+      'recipientRole': (ownerProfiles.docs.first.data()['role'] ?? '').toString(),
+      'senderUid': user.uid,
+      'senderEmail': user.email ?? '',
+      'senderName': (user.displayName?.trim().isNotEmpty == true)
+          ? user.displayName!.trim()
+          : (user.email ?? 'مستخدم'),
+      'title': 'تمت مشاهدة $contentLabel',
+      'body': '${(user.displayName?.trim().isNotEmpty == true) ? user.displayName!.trim() : 'أحد المستخدمين'} اطّلع على $contentLabel',
+      'priority': 'normal',
+      'read': false,
+      'kind': 'content_viewed',
+      'relatedId': contentRef.id,
+      'relatedType': contentRef.parent.id,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   static const Map<String, String> reactions = {
     '👍': 'إعجاب',
     '❤️': 'قلب',
