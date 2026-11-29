@@ -1247,6 +1247,18 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if isActiveAdmin();
 
+      match /views/{viewerUid} {
+        allow get, list: if isParticipant();
+        allow create: if isParticipant()
+          && request.auth.uid == viewerUid
+          && request.auth.uid != resource.data.senderUid
+          && request.resource.data.keys().hasOnly(['viewerUid', 'viewedAt'])
+          && request.resource.data.keys().hasAll(['viewerUid', 'viewedAt'])
+          && request.resource.data.viewerUid == request.auth.uid
+          && request.resource.data.viewedAt == request.time;
+        allow update, delete: if false;
+      }
+
       match /comments/{commentId} {
         function parentNote() {
           return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
@@ -1276,18 +1288,6 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update: if false;
         allow delete: if isActiveAdmin();
-
-        match /views/{viewerUid} {
-          allow get, list: if isParentParticipant();
-          allow create: if isParentParticipant()
-            && request.auth.uid == viewerUid
-            && request.auth.uid != parentNote().senderUid
-            && request.resource.data.keys().hasOnly(['viewerUid', 'viewedAt'])
-            && request.resource.data.keys().hasAll(['viewerUid', 'viewedAt'])
-            && request.resource.data.viewerUid == request.auth.uid
-            && request.resource.data.viewedAt == request.time;
-          allow update, delete: if false;
-        }
 
         match /reactions/{reactorUid} {
           allow get, list: if isParentParticipant();
