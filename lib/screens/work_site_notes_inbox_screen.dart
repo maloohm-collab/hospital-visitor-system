@@ -75,10 +75,20 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
     if (markingRead.contains(doc.id)) return;
     setState(() => markingRead.add(doc.id));
     try {
-      await doc.reference.collection('reads').doc(uid).set({
-        'readerUid': uid,
-        'readAt': FieldValue.serverTimestamp(),
-      });
+      final readRef = doc.reference.collection('reads').doc(uid);
+      final existingRead = await readRef.get();
+      if (!existingRead.exists) {
+        await readRef.set({
+          'readerUid': uid,
+          'readAt': FieldValue.serverTimestamp(),
+        });
+        final note = doc.data() ?? <String, dynamic>{};
+        await MessageReactions.notifyViewed(
+          contentRef: doc.reference,
+          ownerUid: (note['officerUid'] ?? '').toString(),
+          contentLabel: 'ملاحظة موقع العمل',
+        );
+      }
     } on FirebaseException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
