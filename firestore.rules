@@ -533,11 +533,26 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time;
         allow update: if isActiveUser()
           && request.auth.uid == reactorUid
+          && request.auth.uid != get(/databases/$(database)/documents/duty_reports/$(reportId)).data.createdBy
+          && (
+            isActiveSupervisor()
+            || (isActiveAdmin()
+              && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.destination == 'admin'
+              && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.status in ['forwarded', 'acknowledged'])
+          )
           && resource.data.uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
           && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
           && request.resource.data.updatedAt == request.time;
-        allow delete: if isActiveUser() && request.auth.uid == reactorUid;
+        allow delete: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && request.auth.uid != get(/databases/$(database)/documents/duty_reports/$(reportId)).data.createdBy
+          && (
+            isActiveSupervisor()
+            || (isActiveAdmin()
+              && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.destination == 'admin'
+              && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.status in ['forwarded', 'acknowledged'])
+          );
       }
 
     }
@@ -1452,8 +1467,7 @@ service cloud.firestore {
 
       match /reactions/{reactorUid} {
         allow get, list: if isActiveUser() && (
-          resource.data.uid == request.auth.uid
-          || get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.officerUid == request.auth.uid
+          get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.officerUid == request.auth.uid
           || request.auth.uid in get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.recipientUids
         );
         allow create: if isActiveUser()
