@@ -1,7 +1,17 @@
+import 'dart:io';
+
+import 'package:arabic_reshaper/arabic_reshaper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class FieldNotesScreen extends StatefulWidget {
   const FieldNotesScreen({super.key, required this.userRole});
@@ -16,15 +26,39 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
   late final tabs = TabController(length: 2, vsync: this);
   bool get admin => widget.userRole == 'admin';
   bool get canWrite => admin || widget.userRole == 'supervisor';
+  bool selectionMode = false;
+  final Set<String> selectedIncoming = <String>{};
   @override
   void dispose() { tabs.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('الملاحظات الميدانية'),
-      actions: [if (admin) IconButton(icon: const Icon(Icons.library_books_outlined), tooltip: 'إدارة النماذج',
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FieldTemplateManager())))],
-      bottom: TabBar(controller: tabs, tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')])),
+    appBar: AppBar(title: Text(selectionMode && tabs.index == 0
+        ? 'تم تحديد ${selectedIncoming.length} ملاحظة'
+        : 'الملاحظات الميدانية'),
+      actions: [
+        if (admin && tabs.index == 0)
+          IconButton(
+            tooltip: selectionMode ? 'إلغاء التحديد' : 'تحديد الملاحظات',
+            icon: Icon(selectionMode ? Icons.close : Icons.checklist),
+            onPressed: () => setState(() {
+              selectionMode = !selectionMode;
+              selectedIncoming.clear();
+            }),
+          ),
+        if (admin && selectionMode && tabs.index == 0)
+          IconButton(
+            tooltip: 'حذف المحدد',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: selectedIncoming.isEmpty ? null : () => _deleteSelectedNotes(),
+          ),
+        if (admin) IconButton(icon: const Icon(Icons.library_books_outlined), tooltip: 'إدارة النماذج',
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FieldTemplateManager()))),
+      ],
+      bottom: TabBar(controller: tabs, onTap: (_) => setState(() {
+        selectionMode = false;
+        selectedIncoming.clear();
+      }), tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')])),
     floatingActionButton: canWrite ? FloatingActionButton.extended(onPressed: compose,
       icon: const Icon(Icons.note_add_outlined), label: const Text('ملاحظة جديدة')) : null,
     body: TabBarView(controller: tabs, children: [list(true), list(false)]),
@@ -48,13 +82,83 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       if (docs.isEmpty) return Center(child: Text(incoming ? 'لا توجد ملاحظات واردة.' : 'لا توجد ملاحظات مرسلة.'));
       return ListView(children: docs.map((d) {
         final v=d.data();
-        return Card(child: ListTile(leading: const Icon(Icons.assignment_outlined),
+        final canSelect = admin && incoming && selectionMode;
+        return Card(child: ListTile(
+          leading: canSelect
+            ? Checkbox(
+                value: selectedIncoming.contains(d.id),
+                onChanged: (value) => setState(() {
+                  if (value == true) { selectedIncoming.add(d.id); }
+                  else { selectedIncoming.remove(d.id); }
+                }),
+              )
+            : const Icon(Icons.assignment_outlined),
           title: Text(v['title'] ?? 'ملاحظة ميدانية'),
           subtitle: Text((v['body'] ?? '') + '\n' + (incoming ? 'من: ' : 'إلى: ') +
             (incoming ? (v['senderName'] ?? '') : ((v['recipientNames'] as List? ?? []).join('، ')))),
-          isThreeLine: true, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FieldNoteDetail(note:d, canEdit: d.data()['senderUid'] == uid || admin)))));
+          isThreeLine: true,
+          onLongPress: admin && incoming && !selectionMode
+            ? () => setState(() { selectionMode = true; selectedIncoming.add(d.id); })
+            : null,
+          onTap: canSelect
+            ? () => setState(() {
+                if (selectedIncoming.contains(d.id)) { selectedIncoming.remove(d.id); }
+                else { selectedIncoming.add(d.id); }
+              })
+            : () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
+                FieldNoteDetail(note:d, canEdit: d.data()['senderUid'] == uid || admin, isAdmin: admin))),
+        ));
       }).toList());
     });
+  }
+
+  Future<void> _deleteSelectedNotes() async {
+    final targets = selectedIncoming.toList();
+    if (targets.isEmpty) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('تأكيد حذف الملاحظات'),
+        content: Text('سيتم حذف ${targets.length} ملاحظة واردة نهائياً، مع ردودها وتعليقاتها. هل تريد المتابعة؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      for (final noteId in targets) {
+        final ref = db.collection('field_notes').doc(noteId);
+        final comments = await ref.collection('comments').get();
+        for (var start = 0; start < comments.docs.length; start += 450) {
+          final batch = db.batch();
+          for (final commentDoc in comments.docs.skip(start).take(450)) {
+            batch.delete(commentDoc.reference);
+          }
+          await batch.commit();
+        }
+        await ref.delete();
+      }
+      if (!mounted) return;
+      setState(() {
+        selectedIncoming.clear();
+        selectionMode = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم حذف ${targets.length} ملاحظة واردة.')),
+      );
+    } on FirebaseException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر إتمام الحذف (' + e.code + '). تحقق من نشر قواعد Firestore الجديدة.')),
+        );
+      }
+    }
   }
 
   Future<void> compose() async {
@@ -354,9 +458,10 @@ class FieldTemplateManager extends StatelessWidget {
 }
 
 class FieldNoteDetail extends StatefulWidget {
-  const FieldNoteDetail({super.key,required this.note,required this.canEdit});
+  const FieldNoteDetail({super.key,required this.note,required this.canEdit, this.isAdmin = false});
   final QueryDocumentSnapshot<Map<String,dynamic>> note;
   final bool canEdit;
+  final bool isAdmin;
   @override
   State<FieldNoteDetail> createState()=>_FieldNoteDetailState();
 }
@@ -367,6 +472,196 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   void initState(){super.initState();noteData=Map<String,dynamic>.from(widget.note.data());}
   @override
   void dispose(){comment.dispose();super.dispose();}
+
+  String _shapeArabic(String value) => ArabicReshaper.instance.reshape(value);
+
+  DateTime _noteDate(Map<String,dynamic> data) =>
+      data['createdAt'] is Timestamp
+          ? (data['createdAt'] as Timestamp).toDate().toLocal()
+          : DateTime.now();
+
+  String _fieldLabel(Map<String,dynamic> data, String key) {
+    for (final field in (data['fieldDefinitions'] as List? ?? []).whereType<Map>()) {
+      if (field['key']?.toString() == key) return (field['label'] ?? key).toString();
+    }
+    return key;
+  }
+
+  String _reportText(Map<String,dynamic> data) {
+    final date = _noteDate(data);
+    final values = (data['fieldValues'] as Map? ?? {});
+    return <String>[
+      'مستشفى الزرقاء الحكومي الجديد',
+      'شركة الصخرة للخدمات والاستشارات الأمنية',
+      '',
+      (data['title'] ?? 'تقرير ملاحظة ميدانية').toString(),
+      'التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}',
+      'الوقت: ${DateFormat('HH:mm').format(date)}',
+      '',
+      'المعلومات الرئيسية والبيانات:',
+      ...values.entries.map((entry) => '${_fieldLabel(data, entry.key.toString())}: ${entry.value}'),
+      '',
+      'تفاصيل الملاحظة:',
+      (data['body'] ?? '').toString(),
+      '',
+      'المرسل: ${data['senderName'] ?? ''}',
+      'المستلمون: ${(data['recipientNames'] as List? ?? []).join('، ')}',
+    ].join('\n');
+  }
+
+  String _fileBaseName(Map<String,dynamic> data) {
+    final safe = (data['title'] ?? 'field_note').toString()
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_\\-\\u0600-\\u06FF]'), '_')
+        .replaceAll(RegExp(r'_+'), '_');
+    final stamp = DateFormat('yyyyMMdd_HHmmss').format(_noteDate(data));
+    return '${safe.isEmpty ? 'field_note' : safe}_$stamp';
+  }
+
+  Future<File> _createPdf(Map<String,dynamic> data) async {
+    final regular = await PdfGoogleFonts.cairoRegular();
+    final bold = await PdfGoogleFonts.cairoBold();
+    final date = _noteDate(data);
+    final values = (data['fieldValues'] as Map? ?? {});
+    final pdf = pw.Document();
+    pdf.addPage(pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      build: (_) => [
+        pw.Directionality(
+          textDirection: pw.TextDirection.rtl,
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Text(_shapeArabic('مستشفى الزرقاء الحكومي الجديد'),
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(font: bold, fontSize: 18, color: PdfColors.black)),
+              pw.SizedBox(height: 4),
+              pw.Text(_shapeArabic('شركة الصخرة للخدمات والاستشارات الأمنية'),
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
+              pw.SizedBox(height: 12),
+              pw.Container(height: 1.2, color: PdfColors.black),
+              pw.SizedBox(height: 12),
+              pw.Text(_shapeArabic((data['title'] ?? 'تقرير ملاحظة ميدانية').toString()),
+                textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(font: bold, fontSize: 19, color: PdfColors.black)),
+              pw.SizedBox(height: 12),
+              pw.Text(_shapeArabic('التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}'),
+                style: pw.TextStyle(font: regular, fontSize: 11)),
+              pw.Text(_shapeArabic('الوقت: ${DateFormat('HH:mm').format(date)}'),
+                style: pw.TextStyle(font: regular, fontSize: 11)),
+              pw.SizedBox(height: 10),
+              if (values.isNotEmpty) ...[
+                pw.Text(_shapeArabic('المعلومات الرئيسية والبيانات'),
+                  style: pw.TextStyle(font: bold, fontSize: 13)),
+                pw.SizedBox(height: 6),
+                ...values.entries.map((entry) => pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(vertical: 3),
+                  child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key.toString())}: ${entry.value}'),
+                    style: pw.TextStyle(font: regular, fontSize: 11)),
+                )),
+                pw.SizedBox(height: 8),
+                pw.Container(height: 0.8, color: PdfColors.grey600),
+                pw.SizedBox(height: 8),
+              ],
+              pw.Text(_shapeArabic('تفاصيل الملاحظة'),
+                style: pw.TextStyle(font: bold, fontSize: 13)),
+              pw.SizedBox(height: 6),
+              pw.Text(_shapeArabic((data['body'] ?? '').toString()),
+                style: pw.TextStyle(font: regular, fontSize: 12, lineSpacing: 4)),
+              pw.SizedBox(height: 14),
+              pw.Container(height: 0.8, color: PdfColors.grey600),
+              pw.SizedBox(height: 8),
+              pw.Text(_shapeArabic('المرسل: ${data['senderName'] ?? ''}'),
+                style: pw.TextStyle(font: regular, fontSize: 10)),
+              pw.Text(_shapeArabic('المستلمون: ${(data['recipientNames'] as List? ?? []).join('، ')}'),
+                style: pw.TextStyle(font: regular, fontSize: 10)),
+            ],
+          ),
+        ),
+      ],
+    ));
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory('${dir.path}/الملاحظات_الميدانية');
+    if (!await folder.exists()) await folder.create(recursive: true);
+    final file = File('${folder.path}/${_fileBaseName(data)}.pdf');
+    await file.writeAsBytes(await pdf.save(), flush: true);
+    return file;
+  }
+
+  Future<File> _createTxt(Map<String,dynamic> data) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory('${dir.path}/الملاحظات_الميدانية');
+    if (!await folder.exists()) await folder.create(recursive: true);
+    final file = File('${folder.path}/${_fileBaseName(data)}.txt');
+    await file.writeAsString(_reportText(data), flush: true);
+    return file;
+  }
+
+  Future<void> _saveExport(String format) async {
+    try {
+      final data = noteData;
+      final file = format == 'pdf' ? await _createPdf(data) : await _createTxt(data);
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: format == 'pdf' ? 'حفظ الملاحظة بصيغة PDF' : 'حفظ الملاحظة بصيغة TXT',
+        fileName: file.uri.pathSegments.last,
+        type: FileType.custom,
+        allowedExtensions: [format],
+        bytes: await file.readAsBytes(),
+      );
+      if (path != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تم حفظ الملف بصيغة ${format.toUpperCase()} في الموقع الذي اخترته.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تجهيز الملف أو حفظه. حاول مرة أخرى.')),
+      );
+    }
+  }
+
+  Future<void> _shareExport(String format) async {
+    try {
+      final data = noteData;
+      final file = format == 'pdf' ? await _createPdf(data) : await _createTxt(data);
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: format == 'pdf' ? 'application/pdf' : 'text/plain')],
+        text: 'ملاحظة ميدانية: ${data['title'] ?? ''}',
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذرت مشاركة الملف. حاول مرة أخرى.')),
+      );
+    }
+  }
+
+  Future<void> _shareWhatsApp() async {
+    final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(_reportText(noteData))}');
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح واتساب. تأكد من تثبيته على الهاتف.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر فتح واتساب على هذا الهاتف.')),
+      );
+    }
+  }
+
+  Future<void> _exportAction(String action) async {
+    switch (action) {
+      case 'save_pdf': await _saveExport('pdf'); break;
+      case 'save_txt': await _saveExport('txt'); break;
+      case 'share_pdf': await _shareExport('pdf'); break;
+      case 'share_txt': await _shareExport('txt'); break;
+      case 'whatsapp': await _shareWhatsApp(); break;
+    }
+  }
+
   Future<void> editNote() async {
     final data=widget.note.data();
     final title=TextEditingController(text:data['title']??'');
@@ -440,7 +735,21 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   @override
   Widget build(BuildContext context){
     final d=noteData;
-    return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[if(widget.canEdit)IconButton(tooltip:'تعديل الملاحظة',icon:const Icon(Icons.edit_outlined),onPressed:editNote)]),body:Column(children:[
+    return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[
+      if(widget.isAdmin) PopupMenuButton<String>(
+        tooltip:'تصدير ومشاركة',
+        onSelected:_exportAction,
+        itemBuilder:(_)=>const [
+          PopupMenuItem(value:'save_pdf',child:ListTile(leading:Icon(Icons.picture_as_pdf_outlined),title:Text('حفظ PDF'))),
+          PopupMenuItem(value:'save_txt',child:ListTile(leading:Icon(Icons.text_snippet_outlined),title:Text('حفظ TXT'))),
+          PopupMenuDivider(),
+          PopupMenuItem(value:'share_pdf',child:ListTile(leading:Icon(Icons.share_outlined),title:Text('مشاركة PDF'))),
+          PopupMenuItem(value:'share_txt',child:ListTile(leading:Icon(Icons.description_outlined),title:Text('مشاركة TXT'))),
+          PopupMenuItem(value:'whatsapp',child:ListTile(leading:Icon(Icons.chat_outlined),title:Text('إرسال النص عبر واتساب'))),
+        ],
+      ),
+      if(widget.canEdit)IconButton(tooltip:'تعديل الملاحظة',icon:const Icon(Icons.edit_outlined),onPressed:editNote)
+    ]),body:Column(children:[
       Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           const Text('مستشفى الزرقاء الحكومي الجديد',textAlign:TextAlign.center,
