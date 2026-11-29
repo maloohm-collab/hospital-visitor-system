@@ -470,7 +470,33 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   final comment=TextEditingController();bool busy=false;
   late Map<String,dynamic> noteData;
   @override
-  void initState(){super.initState();noteData=Map<String,dynamic>.from(widget.note.data());}
+  void initState(){
+    super.initState();
+    noteData=Map<String,dynamic>.from(widget.note.data());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recordViewed());
+  }
+
+  Future<void> _recordViewed() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final ownerUid = (noteData['senderUid'] ?? '').toString();
+    if (uid.isEmpty || uid == ownerUid) return;
+    final viewRef = widget.note.reference.collection('views').doc(uid);
+    try {
+      final existing = await viewRef.get();
+      if (existing.exists) return;
+      await viewRef.set({
+        'viewerUid': uid,
+        'viewedAt': FieldValue.serverTimestamp(),
+      });
+      await MessageReactions.notifyViewed(
+        contentRef: widget.note.reference,
+        ownerUid: ownerUid,
+        contentLabel: 'التقرير الميداني',
+      );
+    } catch (_) {
+      // Reading the note remains available even if the receipt cannot be saved.
+    }
+  }
   @override
   void dispose(){comment.dispose();super.dispose();}
 
