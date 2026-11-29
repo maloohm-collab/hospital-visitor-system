@@ -479,6 +479,12 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     if (!admin || doc.data()?['adminReadAt'] is Timestamp) return;
     try {
       await doc.reference.update({'adminReadAt': FieldValue.serverTimestamp()});
+      final report = doc.data() ?? <String, dynamic>{};
+      await MessageReactions.notifyViewed(
+        contentRef: doc.reference,
+        ownerUid: (report['createdBy'] ?? '').toString(),
+        contentLabel: 'التقرير',
+      );
     } on FirebaseException catch (error) {
       _message('تعذر تسجيل قراءة التقرير (${error.code}).');
     }
