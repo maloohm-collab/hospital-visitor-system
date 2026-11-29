@@ -10,6 +10,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/message_reactions.dart';
 
 class StaffMessagesScreen extends StatefulWidget {
   const StaffMessagesScreen({super.key, required this.userRole, this.initialMessageId, this.initialRecipientUid, this.openComposerOnStart = false, this.embedded = false});
@@ -1466,10 +1467,13 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      tooltip: d['liked'] == true ? 'تم تسجيل الإعجاب' : 'إعجاب وإشعار المرسل',
-                      onPressed: d['liked'] == true ? null : () => _likeMessage(doc),
-                      icon: const Icon(Icons.thumb_up_alt_outlined),
+                    Expanded(
+                      child: MessageReactions(
+                        contentRef: doc.reference,
+                        ownerUid: senderUid,
+                        contentLabel: 'الرسالة',
+                        canReact: d['recipientUid'] == uid,
+                      ),
                     ),
                   ],
                 ),
@@ -1811,10 +1815,11 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        tooltip: d['liked'] == true ? 'تم تسجيل الإعجاب' : 'إعجاب',
-                        onPressed: d['liked'] == true ? null : () => _likeMessage(doc),
-                        icon: const Icon(Icons.thumb_up_alt_outlined),
+                      MessageReactions(
+                        contentRef: doc.reference,
+                        ownerUid: (d['senderUid'] ?? '').toString(),
+                        contentLabel: 'الرسالة',
+                        canReact: d['recipientUid'] == uid,
                       ),
                     ],
                   ),
