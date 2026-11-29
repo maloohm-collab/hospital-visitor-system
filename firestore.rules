@@ -508,6 +508,37 @@ service cloud.firestore {
         )
       );
 
+      match /reactions/{reactorUid} {
+        allow get, list: if isActiveUser() && (
+          isActiveSupervisor()
+          || resource.data.createdBy == request.auth.uid
+          || (isActiveAdmin() && resource.data.destination == 'admin'
+            && resource.data.status in ['forwarded', 'acknowledged'])
+        );
+        allow create: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && request.auth.uid != get(/databases/$(database)/documents/duty_reports/$(reportId)).data.createdBy
+          && (
+            isActiveSupervisor()
+            || (isActiveAdmin()
+              && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.destination == 'admin'
+              && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.status in ['forwarded', 'acknowledged'])
+          )
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isActiveUser() && request.auth.uid == reactorUid;
+      }
+
     }
 
     function validEmergencyHolder(uid) {
@@ -754,7 +785,7 @@ service cloud.firestore {
           'notificationId', 'recipientUid', 'recipientRole', 'senderUid',
           'senderEmail', 'title', 'body', 'priority', 'read', 'createdAt',
           'kind', 'relatedId', 'replyId', 'senderName', 'tickerGroupId',
-          'tickerVisible', 'recipientRoles', 'broadcastToAll'
+          'tickerVisible', 'recipientRoles', 'broadcastToAll', 'relatedType', 'reaction'
         ])
         && request.resource.data.keys().hasAll([
           'notificationId', 'recipientUid', 'recipientRole', 'senderUid',
@@ -797,6 +828,35 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.recipientUid == request.auth.uid
             && getAfter(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.liked == true
             && getAfter(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.likedByUid == request.auth.uid
+          )
+          || (
+            request.resource.data.kind == 'content_reaction'
+            && request.resource.data.relatedId is string
+            && request.resource.data.relatedType in ['staff_messages', 'field_notes', 'work_shift_notes', 'duty_reports']
+            && request.resource.data.reaction in ['👍', '❤️', '😡', '😂', '🙏']
+            && (
+              (request.resource.data.relatedType == 'staff_messages'
+                && exists(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.recipientUid == request.auth.uid
+                && exists(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+              || (request.resource.data.relatedType == 'field_notes'
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+              || (request.resource.data.relatedType == 'work_shift_notes'
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)).data.officerUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+              || (request.resource.data.relatedType == 'duty_reports'
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.createdBy == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+            )
           )
           || (
             request.resource.data.kind == 'staff_message_reply'
@@ -1190,6 +1250,26 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update: if false;
         allow delete: if isActiveAdmin();
+
+        match /reactions/{reactorUid} {
+          allow get, list: if isParentParticipant();
+          allow create: if isParentParticipant()
+            && request.auth.uid == reactorUid
+            && request.auth.uid != parentNote().senderUid
+            && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+            && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.name is string
+            && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+            && request.resource.data.updatedAt == request.time;
+          allow update: if isParentParticipant()
+            && request.auth.uid == reactorUid
+            && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+            && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isParentParticipant() && request.auth.uid == reactorUid;
+        }
       }
     }
 
@@ -1320,6 +1400,33 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin']
             )
           );
+      }
+
+      match /reactions/{reactorUid} {
+        allow get, list: if isActiveUser() && (
+          resource.data.uid == request.auth.uid
+          || get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.officerUid == request.auth.uid
+          || request.auth.uid in get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.recipientUids
+        );
+        allow create: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && request.auth.uid in get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.recipientUids
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid
+          && request.auth.uid in get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.recipientUids
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && request.auth.uid in get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data.recipientUids;
       }
     }
 
@@ -1547,6 +1654,34 @@ service cloud.firestore {
             isActiveAdmin()
             || (isActiveSupervisor() && parentMessage().messageType == 'note')
           );
+      }
+
+      match /reactions/{reactorUid} {
+        function parentMessage() {
+          return get(/databases/$(database)/documents/staff_messages/$(messageId)).data;
+        }
+        allow get, list: if isActiveUser()
+          && (parentMessage().senderUid == request.auth.uid
+            || parentMessage().recipientUid == request.auth.uid);
+        allow create: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && parentMessage().recipientUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && parentMessage().recipientUid == request.auth.uid
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isActiveUser()
+          && request.auth.uid == reactorUid
+          && parentMessage().recipientUid == request.auth.uid;
       }
     }
 
