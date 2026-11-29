@@ -1477,9 +1477,17 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
                     ),
                   ],
                 ),
-              ] else if (d['liked'] == true)
-                const Text('اطّلع المستلم على الملاحظة وأعجب بها 👍',
-                  style: TextStyle(color: teal, fontWeight: FontWeight.w800)),
+              ] else ...[
+                MessageReactions(
+                  contentRef: doc.reference,
+                  ownerUid: senderUid,
+                  contentLabel: 'الرسالة',
+                  canReact: false,
+                ),
+                if (d['liked'] == true)
+                  const Text('تم تسجيل إعجاب سابق بهذه الملاحظة 👍',
+                    style: TextStyle(color: teal, fontWeight: FontWeight.w800)),
+              ],
             ],
           ),
         ),
