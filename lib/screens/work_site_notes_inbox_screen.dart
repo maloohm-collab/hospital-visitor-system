@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../widgets/message_reactions.dart';
 import 'package:intl/intl.dart';
 
 /// Inbox for work-site notes addressed to the signed-in supervisor/admin.
@@ -307,6 +308,13 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                                   ),
                           );
                         },
+                      ),
+                      const SizedBox(height: 6),
+                      MessageReactions(
+                        contentRef: doc.reference,
+                        ownerUid: (data['officerUid'] ?? '').toString(),
+                        contentLabel: 'ملاحظة موقع العمل',
+                        canReact: (data['recipientUids'] as List? ?? const []).contains(uid),
                       ),
                       const SizedBox(height: 4),
                       Text(
