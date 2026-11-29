@@ -10,6 +10,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/message_reactions.dart';
 
 class StaffMessagesScreen extends StatefulWidget {
   const StaffMessagesScreen({super.key, required this.userRole, this.initialMessageId, this.initialRecipientUid, this.openComposerOnStart = false, this.embedded = false});
@@ -185,56 +186,6 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
       toast('تعذر تحميل بيانات صاحب الملاحظة.');
     }
   }
-
-  Future<void> _likeMessage(DocumentSnapshot<Map<String, dynamic>> doc) async {
-    final message = doc.data() ?? <String, dynamic>{};
-    if (message['recipientUid'] != uid) {
-      toast('الإعجاب متاح لمستلم الملاحظة فقط.');
-      return;
-    }
-    if (message['liked'] == true) {
-      toast('سبق تسجيل إعجابك بهذه الملاحظة.');
-      return;
-    }
-    try {
-      final profile = await db.collection('users').doc(uid).get();
-      final profileData = profile.data() ?? <String, dynamic>{};
-      final senderUid = (message['senderUid'] ?? '').toString();
-      if (senderUid.isEmpty) throw StateError('تعذر تحديد مرسل الملاحظة.');
-      final notificationRef = db.collection('notifications').doc();
-      final batch = db.batch();
-      batch.update(doc.reference, {
-        'read': true,
-        'readAt': FieldValue.serverTimestamp(),
-        'liked': true,
-        'likedAt': FieldValue.serverTimestamp(),
-        'likedByUid': uid,
-        'likedByName': personName(profileData),
-      });
-      batch.set(notificationRef, {
-        'notificationId': notificationRef.id,
-        'recipientUid': senderUid,
-        'recipientRole': (message['senderRole'] ?? '').toString(),
-        'senderUid': uid,
-        'senderEmail': auth.currentUser?.email ?? '',
-        'senderName': personName(profileData),
-        'title': 'تم الاطلاع على ملاحظتك',
-        'body': 'اطّلع ' + personName(profileData) + ' على ملاحظتك وأعجب بها 👍',
-        'priority': 'normal',
-        'read': false,
-        'kind': 'staff_message_liked',
-        'relatedId': doc.id,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      await batch.commit();
-      if (mounted) toast('تم تسجيل الإعجاب وإشعار صاحب الملاحظة.');
-    } on FirebaseException catch (e) {
-      toast('تعذر تسجيل الإعجاب (${e.code}).');
-    } catch (e) {
-      toast(e.toString().replaceFirst('Bad state: ', ''));
-    }
-  }
-
 
   Future<void> compose() async {
     final snapshot = await db.collection('users').where('status', isEqualTo: 'active').get();
@@ -1132,8 +1083,15 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
 
   Future<void> markRead(DocumentSnapshot<Map<String, dynamic>> doc) async {
     if (doc.data()?['read'] == true || doc.data()?['recipientUid'] != uid) return;
-    try { await doc.reference.update({'read': true, 'readAt': FieldValue.serverTimestamp()}); }
-    catch (_) { toast('تعذر تحديث حالة القراءة.'); }
+    try {
+      await doc.reference.update({'read': true, 'readAt': FieldValue.serverTimestamp()});
+      final message = doc.data() ?? <String, dynamic>{};
+      await MessageReactions.notifyViewed(
+        contentRef: doc.reference,
+        ownerUid: (message['senderUid'] ?? '').toString(),
+        contentLabel: 'الرسالة',
+      );
+    } catch (_) { toast('تعذر تحديث حالة القراءة.'); }
   }
 
   Future<void> reply(DocumentSnapshot<Map<String, dynamic>> doc) async {
@@ -1466,16 +1424,27 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton.filledTonal(
-                      tooltip: d['liked'] == true ? 'تم تسجيل الإعجاب' : 'إعجاب وإشعار المرسل',
-                      onPressed: d['liked'] == true ? null : () => _likeMessage(doc),
-                      icon: const Icon(Icons.thumb_up_alt_outlined),
+                    Expanded(
+                      child: MessageReactions(
+                        contentRef: doc.reference,
+                        ownerUid: senderUid,
+                        contentLabel: 'الرسالة',
+                        canReact: d['recipientUid'] == uid,
+                      ),
                     ),
                   ],
                 ),
-              ] else if (d['liked'] == true)
-                const Text('اطّلع المستلم على الملاحظة وأعجب بها 👍',
-                  style: TextStyle(color: teal, fontWeight: FontWeight.w800)),
+              ] else ...[
+                MessageReactions(
+                  contentRef: doc.reference,
+                  ownerUid: senderUid,
+                  contentLabel: 'الرسالة',
+                  canReact: false,
+                ),
+                if (d['liked'] == true)
+                  const Text('تم تسجيل إعجاب سابق بهذه الملاحظة 👍',
+                    style: TextStyle(color: teal, fontWeight: FontWeight.w800)),
+              ],
             ],
           ),
         ),
@@ -1777,6 +1746,13 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
             if (sent && d['liked'] == true)
               const Text('اطّلع المستلم على الملاحظة وأعجب بها 👍',
                 style: TextStyle(color: teal, fontWeight: FontWeight.w800)),
+            if (sent)
+              MessageReactions(
+                contentRef: doc.reference,
+                ownerUid: (d['senderUid'] ?? '').toString(),
+                contentLabel: 'الرسالة',
+                canReact: false,
+              ),
           ]),
           trailing: archive
               ? (admin && !sent
@@ -1811,10 +1787,13 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
                         ),
                       ),
                       const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        tooltip: d['liked'] == true ? 'تم تسجيل الإعجاب' : 'إعجاب',
-                        onPressed: d['liked'] == true ? null : () => _likeMessage(doc),
-                        icon: const Icon(Icons.thumb_up_alt_outlined),
+                      Expanded(
+                        child: MessageReactions(
+                          contentRef: doc.reference,
+                          ownerUid: (d['senderUid'] ?? '').toString(),
+                          contentLabel: 'الرسالة',
+                          canReact: d['recipientUid'] == uid,
+                        ),
                       ),
                     ],
                   ),

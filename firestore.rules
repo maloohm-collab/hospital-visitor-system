@@ -508,6 +508,63 @@ service cloud.firestore {
         )
       );
 
+      match /views/{viewerUid} {
+        function parentReport() {
+          return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
+        }
+        function canViewReport() {
+          return isActiveUser() && (
+            isActiveSupervisor()
+            || parentReport().createdBy == request.auth.uid
+            || (isActiveAdmin() && parentReport().destination == 'admin'
+              && parentReport().status in ['forwarded', 'acknowledged'])
+          );
+        }
+        allow get, list: if canViewReport();
+        allow create: if canViewReport()
+          && request.auth.uid == viewerUid
+          && request.auth.uid != parentReport().createdBy
+          && request.resource.data.keys().hasOnly(['viewerUid', 'viewedAt'])
+          && request.resource.data.keys().hasAll(['viewerUid', 'viewedAt'])
+          && request.resource.data.viewerUid == request.auth.uid
+          && request.resource.data.viewedAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /reactions/{reactorUid} {
+        function parentReport() {
+          return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
+        }
+        // Reactions follow the same access boundary as reading the parent report.
+        function canAccessReport() {
+          return isActiveUser() && (
+            isActiveSupervisor()
+            || parentReport().createdBy == request.auth.uid
+            || (isActiveAdmin() && parentReport().destination == 'admin'
+              && parentReport().status in ['forwarded', 'acknowledged'])
+          );
+        }
+        allow get, list: if canAccessReport();
+        allow create: if canAccessReport()
+          && request.auth.uid == reactorUid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if canAccessReport()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if canAccessReport()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid;
+      }
+
     }
 
     function validEmergencyHolder(uid) {
@@ -754,7 +811,7 @@ service cloud.firestore {
           'notificationId', 'recipientUid', 'recipientRole', 'senderUid',
           'senderEmail', 'title', 'body', 'priority', 'read', 'createdAt',
           'kind', 'relatedId', 'replyId', 'senderName', 'tickerGroupId',
-          'tickerVisible', 'recipientRoles', 'broadcastToAll'
+          'tickerVisible', 'recipientRoles', 'broadcastToAll', 'relatedType', 'reaction'
         ])
         && request.resource.data.keys().hasAll([
           'notificationId', 'recipientUid', 'recipientRole', 'senderUid',
@@ -797,6 +854,59 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.recipientUid == request.auth.uid
             && getAfter(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.liked == true
             && getAfter(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.likedByUid == request.auth.uid
+          )
+          || (
+            request.resource.data.kind == 'content_viewed'
+            && request.resource.data.relatedId is string
+            && request.resource.data.relatedType in ['staff_messages', 'field_notes', 'work_shift_notes', 'duty_reports']
+            && (
+              (request.resource.data.relatedType == 'staff_messages'
+                && exists(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.recipientUid == request.auth.uid
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.read == true)
+              || (request.resource.data.relatedType == 'field_notes'
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)/views/$(request.auth.uid)))
+              || (request.resource.data.relatedType == 'work_shift_notes'
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)).data.officerUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)/reads/$(request.auth.uid)))
+              || (request.resource.data.relatedType == 'duty_reports'
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.createdBy == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)/views/$(request.auth.uid)))
+            )
+          )
+          || (
+            request.resource.data.kind == 'content_reaction'
+            && request.resource.data.relatedId is string
+            && request.resource.data.relatedType in ['staff_messages', 'field_notes', 'work_shift_notes', 'duty_reports']
+            && request.resource.data.reaction in ['👍', '❤️', '😡', '😂', '🙏']
+            && (
+              (request.resource.data.relatedType == 'staff_messages'
+                && exists(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.recipientUid == request.auth.uid
+                && exists(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+              || (request.resource.data.relatedType == 'field_notes'
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+              || (request.resource.data.relatedType == 'work_shift_notes'
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)).data.officerUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+              || (request.resource.data.relatedType == 'duty_reports'
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.createdBy == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)/reactions/$(request.auth.uid))
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)/reactions/$(request.auth.uid)).data.emoji == request.resource.data.reaction)
+            )
           )
           || (
             request.resource.data.kind == 'staff_message_reply'
@@ -1027,6 +1137,248 @@ service cloud.firestore {
       }
     }
 
+    // Private field notes: only the author and explicitly selected active
+    // supervisors/site manager can read the note and its comment thread.
+    match /field_note_templates/{templateId} {
+      allow get, list: if isActiveUser()
+        && (isActiveAdmin() || resource.data.active == true);
+      allow create: if isActiveAdmin()
+        && request.resource.data.keys().hasOnly([
+          'title', 'description', 'fields', 'keywords', 'bodyTemplate', 'active',
+          'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.description is string
+        && request.resource.data.fields is list
+        && request.resource.data.fields.size() >= 1
+        && request.resource.data.fields.size() <= 20
+        && request.resource.data.keywords is list
+        && request.resource.data.keywords.size() <= 30
+        && request.resource.data.bodyTemplate is string
+        && request.resource.data.active == true
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isActiveAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'description', 'fields', 'keywords', 'bodyTemplate', 'active', 'updatedAt', 'createdBy'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.description is string
+        && request.resource.data.fields is list
+        && request.resource.data.fields.size() >= 1
+        && request.resource.data.fields.size() <= 20
+        && request.resource.data.keywords is list
+        && request.resource.data.keywords.size() <= 30
+        && request.resource.data.bodyTemplate is string
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isActiveAdmin();
+    }
+
+    match /field_notes/{noteId} {
+      function validFieldNoteRecipient(uid) {
+        return uid is string
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.status == 'active'
+          && get(/databases/$(database)/documents/users/$(uid)).data.role in ['supervisor', 'admin'];
+      }
+      function isFieldNoteAdminRecipient(uid) {
+        return uid is string
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && get(/databases/$(database)/documents/users/$(uid)).data.role == 'admin';
+      }
+      function validFieldNoteRecipients(data) {
+        return data.recipientUids is list
+          && (
+            (data.recipientMode == 'all_supervisors'
+              && data.recipientUids.size() == 0
+              && data.recipientNames is list
+              && data.recipientNames.size() == 1)
+            ||
+            (data.recipientMode == 'selected'
+              && data.recipientUids.size() >= 1
+              && data.recipientUids.size() <= 5
+              && validFieldNoteRecipient(data.recipientUids[0])
+              && (data.recipientUids.size() < 2 || validFieldNoteRecipient(data.recipientUids[1]))
+              && (data.recipientUids.size() < 3 || validFieldNoteRecipient(data.recipientUids[2]))
+              && (data.recipientUids.size() < 4 || validFieldNoteRecipient(data.recipientUids[3]))
+              && (data.recipientUids.size() < 5 || validFieldNoteRecipient(data.recipientUids[4]))
+              && (data.recipientUids.size() == 1
+                || (
+                  !isFieldNoteAdminRecipient(data.recipientUids[0])
+                  && (data.recipientUids.size() < 2 || !isFieldNoteAdminRecipient(data.recipientUids[1]))
+                  && (data.recipientUids.size() < 3 || !isFieldNoteAdminRecipient(data.recipientUids[2]))
+                  && (data.recipientUids.size() < 4 || !isFieldNoteAdminRecipient(data.recipientUids[3]))
+                  && (data.recipientUids.size() < 5 || !isFieldNoteAdminRecipient(data.recipientUids[4]))
+                ))
+            )
+          );
+      }
+      function isParticipant() {
+        return isActiveUser()
+          && (resource.data.senderUid == request.auth.uid
+            || request.auth.uid in resource.data.recipientUids
+            || (resource.data.recipientMode == 'all_supervisors'
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'supervisor'));
+      }
+
+      allow create: if isActiveUser()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin']
+        && request.resource.data.keys().hasOnly([
+          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues', 'fieldDefinitions', 'bodyTemplate',
+          'senderUid', 'senderName', 'senderRole', 'recipientMode', 'recipientUids', 'recipientNames',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues', 'fieldDefinitions', 'bodyTemplate',
+          'senderUid', 'senderName', 'senderRole', 'recipientMode', 'recipientUids', 'recipientNames',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.noteId == noteId
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 2
+        && request.resource.data.body.size() <= 12000
+        && request.resource.data.templateId is string
+        && request.resource.data.templateTitle is string
+        && request.resource.data.fieldValues is map
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderRole == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        && request.resource.data.recipientMode in ['selected', 'all_supervisors']
+        && validFieldNoteRecipients(request.resource.data)
+        && request.resource.data.recipientNames is list
+        && (request.resource.data.recipientMode == 'all_supervisors'
+          || request.resource.data.recipientNames.size() == request.resource.data.recipientUids.size())
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow get, list: if isParticipant();
+      allow update: if isActiveUser()
+        && (resource.data.senderUid == request.auth.uid || isActiveAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'body', 'fieldValues', 'updatedAt'])
+        && request.resource.data.fieldValues is map
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.body is string
+        && request.resource.data.body.size() >= 2
+        && request.resource.data.body.size() <= 12000
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isActiveAdmin();
+
+      // Reactions belong directly to the field note (not to a comment).
+      // Any active user who can read the parent note may react, including its author.
+      match /reactions/{reactorUid} {
+        function parentNote() {
+          return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
+        }
+        function canAccessParentNote() {
+          return isActiveUser()
+            && (parentNote().senderUid == request.auth.uid
+              || request.auth.uid in parentNote().recipientUids
+              || (parentNote().recipientMode == 'all_supervisors'
+                && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'supervisor'));
+        }
+        allow get, list: if canAccessParentNote();
+        allow create: if canAccessParentNote()
+          && request.auth.uid == reactorUid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if canAccessParentNote()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if canAccessParentNote()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid;
+      }
+
+      match /views/{viewerUid} {
+        function parentNote() {
+          return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
+        }
+        function isParentParticipant() {
+          return isActiveUser()
+            && (parentNote().senderUid == request.auth.uid
+              || request.auth.uid in parentNote().recipientUids
+              || (parentNote().recipientMode == 'all_supervisors'
+                && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'supervisor'));
+        }
+        allow get, list: if isParentParticipant();
+        allow create: if isParentParticipant()
+          && request.auth.uid == viewerUid
+          && request.auth.uid != parentNote().senderUid
+          && request.resource.data.keys().hasOnly(['viewerUid', 'viewedAt'])
+          && request.resource.data.keys().hasAll(['viewerUid', 'viewedAt'])
+          && request.resource.data.viewerUid == request.auth.uid
+          && request.resource.data.viewedAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /comments/{commentId} {
+        function parentNote() {
+          return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
+        }
+        function isParentParticipant() {
+          return isActiveUser()
+            && (parentNote().senderUid == request.auth.uid
+              || request.auth.uid in parentNote().recipientUids
+            || (parentNote().recipientMode == 'all_supervisors'
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'supervisor'));
+        }
+        allow get, list: if isParentParticipant();
+        allow create: if isParentParticipant()
+          && request.resource.data.keys().hasOnly([
+            'commentId', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'commentId', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'
+          ])
+          && request.resource.data.commentId == commentId
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderRole == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+          && request.resource.data.body is string
+          && request.resource.data.body.size() >= 1
+          && request.resource.data.body.size() <= 3000
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isActiveAdmin();
+
+        match /reactions/{reactorUid} {
+          allow get, list: if isParentParticipant();
+          allow create: if isParentParticipant()
+            && request.auth.uid == reactorUid
+            && request.auth.uid != parentNote().senderUid
+            && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+            && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.name is string
+            && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+            && request.resource.data.updatedAt == request.time;
+          allow update: if isParentParticipant()
+            && request.auth.uid == reactorUid
+            && resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+            && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isParentParticipant() && request.auth.uid == reactorUid;
+        }
+      }
+    }
+
     match /work_shift_notes/{noteId} {
       function isOfficerOwner() {
         return isActiveUser()
@@ -1154,6 +1506,41 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin']
             )
           );
+      }
+
+      match /reactions/{reactorUid} {
+        function parentWorkNote() {
+          return get(/databases/$(database)/documents/work_shift_notes/$(noteId)).data;
+        }
+        // Match the parent note's read permissions: its officer and assigned recipients.
+        function canAccessWorkNote() {
+          return isActiveUser() && (
+            (parentWorkNote().officerUid == request.auth.uid
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
+              && parentWorkNote().hiddenFromOfficer == false)
+            || (request.auth.uid in parentWorkNote().recipientUids
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin'])
+          );
+        }
+        allow get, list: if canAccessWorkNote();
+        allow create: if canAccessWorkNote()
+          && request.auth.uid == reactorUid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if canAccessWorkNote()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if canAccessWorkNote()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid;
       }
     }
 
@@ -1381,6 +1768,37 @@ service cloud.firestore {
             isActiveAdmin()
             || (isActiveSupervisor() && parentMessage().messageType == 'note')
           );
+      }
+
+      match /reactions/{reactorUid} {
+        function parentMessage() {
+          return get(/databases/$(database)/documents/staff_messages/$(messageId)).data;
+        }
+        // Both sender and recipient can react because both can read this message.
+        function canAccessMessage() {
+          return isActiveUser()
+            && (parentMessage().senderUid == request.auth.uid
+              || parentMessage().recipientUid == request.auth.uid);
+        }
+        allow get, list: if canAccessMessage();
+        allow create: if canAccessMessage()
+          && request.auth.uid == reactorUid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if canAccessMessage()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if canAccessMessage()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid;
       }
     }
 

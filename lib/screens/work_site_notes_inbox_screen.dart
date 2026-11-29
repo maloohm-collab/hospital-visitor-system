@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../widgets/message_reactions.dart';
 import 'package:intl/intl.dart';
 
 /// Inbox for work-site notes addressed to the signed-in supervisor/admin.
@@ -74,10 +75,20 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
     if (markingRead.contains(doc.id)) return;
     setState(() => markingRead.add(doc.id));
     try {
-      await doc.reference.collection('reads').doc(uid).set({
-        'readerUid': uid,
-        'readAt': FieldValue.serverTimestamp(),
-      });
+      final readRef = doc.reference.collection('reads').doc(uid);
+      final existingRead = await readRef.get();
+      if (!existingRead.exists) {
+        await readRef.set({
+          'readerUid': uid,
+          'readAt': FieldValue.serverTimestamp(),
+        });
+        final note = doc.data() ?? <String, dynamic>{};
+        await MessageReactions.notifyViewed(
+          contentRef: doc.reference,
+          ownerUid: (note['officerUid'] ?? '').toString(),
+          contentLabel: 'ملاحظة موقع العمل',
+        );
+      }
     } on FirebaseException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -307,6 +318,13 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                                   ),
                           );
                         },
+                      ),
+                      const SizedBox(height: 6),
+                      MessageReactions(
+                        contentRef: doc.reference,
+                        ownerUid: (data['officerUid'] ?? '').toString(),
+                        contentLabel: 'ملاحظة موقع العمل',
+                        canReact: (data['recipientUids'] as List? ?? const []).contains(uid),
                       ),
                       const SizedBox(height: 4),
                       Text(

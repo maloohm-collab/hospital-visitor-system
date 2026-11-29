@@ -12,6 +12,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../widgets/official_hospital_header.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/message_reactions.dart';
 
 class ReportCenterScreen extends StatefulWidget {
   const ReportCenterScreen({super.key, required this.userRole});
@@ -475,9 +476,27 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   }
 
   Future<void> _markReportRead(DocumentSnapshot<Map<String, dynamic>> doc) async {
-    if (!admin || doc.data()?['adminReadAt'] is Timestamp) return;
+    final report = doc.data() ?? <String, dynamic>{};
+    final uid = user?.uid ?? '';
+    final ownerUid = (report['createdBy'] ?? '').toString();
+    if (uid.isEmpty || uid == ownerUid) return;
     try {
-      await doc.reference.update({'adminReadAt': FieldValue.serverTimestamp()});
+      final viewRef = doc.reference.collection('views').doc(uid);
+      final existingView = await viewRef.get();
+      if (!existingView.exists) {
+        await viewRef.set({
+          'viewerUid': uid,
+          'viewedAt': FieldValue.serverTimestamp(),
+        });
+        await MessageReactions.notifyViewed(
+          contentRef: doc.reference,
+          ownerUid: ownerUid,
+          contentLabel: 'التقرير',
+        );
+      }
+      if (admin && report['adminReadAt'] is! Timestamp) {
+        await doc.reference.update({'adminReadAt': FieldValue.serverTimestamp()});
+      }
     } on FirebaseException catch (error) {
       _message('تعذر تسجيل قراءة التقرير (${error.code}).');
     }
@@ -859,6 +878,13 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     'الحالة: $status',
                     style: const TextStyle(fontWeight: FontWeight.w800, color: navy),
                   ),
+                  const SizedBox(height: 6),
+                  MessageReactions(
+                    contentRef: doc.reference,
+                    ownerUid: (d['createdBy'] ?? '').toString(),
+                    contentLabel: 'التقرير',
+                    canReact: user?.uid != (d['createdBy'] ?? '').toString(),
+                  ),
                   if (!admin && d['adminReadAt'] is Timestamp)
                     Text(
                       'اطّلعت الإدارة على التقرير ✓✓ • ${DateFormat('yyyy/MM/dd HH:mm').format((d['adminReadAt'] as Timestamp).toDate())}',
@@ -910,7 +936,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     children: [
                       OutlinedButton.icon(
                         onPressed: () async {
-                          if (admin) await _markReportRead(doc);
+                          await _markReportRead(doc);
                           await _previewReport(d);
                         },
                         icon: const Icon(Icons.visibility_outlined),
