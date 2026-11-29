@@ -831,6 +831,31 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.likedByUid == request.auth.uid
           )
           || (
+            request.resource.data.kind == 'content_viewed'
+            && request.resource.data.relatedId is string
+            && request.resource.data.relatedType in ['staff_messages', 'field_notes', 'work_shift_notes', 'duty_reports']
+            && (
+              (request.resource.data.relatedType == 'staff_messages'
+                && exists(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.recipientUid == request.auth.uid
+                && get(/databases/$(database)/documents/staff_messages/$(request.resource.data.relatedId)).data.read == true)
+              || (request.resource.data.relatedType == 'field_notes'
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)).data.senderUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/field_notes/$(request.resource.data.relatedId)/views/$(request.auth.uid)))
+              || (request.resource.data.relatedType == 'work_shift_notes'
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)).data.officerUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)/reads/$(request.auth.uid)))
+              || (request.resource.data.relatedType == 'duty_reports'
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId))
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.createdBy == request.resource.data.recipientUid
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.adminReadAt is timestamp
+                && isActiveAdmin())
+            )
+          )
+          || (
             request.resource.data.kind == 'content_reaction'
             && request.resource.data.relatedId is string
             && request.resource.data.relatedType in ['staff_messages', 'field_notes', 'work_shift_notes', 'duty_reports']
@@ -1251,6 +1276,18 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update: if false;
         allow delete: if isActiveAdmin();
+
+        match /views/{viewerUid} {
+          allow get, list: if isParentParticipant();
+          allow create: if isParentParticipant()
+            && request.auth.uid == viewerUid
+            && request.auth.uid != parentNote().senderUid
+            && request.resource.data.keys().hasOnly(['viewerUid', 'viewedAt'])
+            && request.resource.data.keys().hasAll(['viewerUid', 'viewedAt'])
+            && request.resource.data.viewerUid == request.auth.uid
+            && request.resource.data.viewedAt == request.time;
+          allow update, delete: if false;
+        }
 
         match /reactions/{reactorUid} {
           allow get, list: if isParentParticipant();
