@@ -49,11 +49,13 @@ class MessageReactions extends StatelessWidget {
       });
       final latest = await ref.get();
       if (latest.exists && ownerUid.isNotEmpty && ownerUid != uid) {
+        final ownerProfile = await db.collection('users').doc(ownerUid).get();
+        final ownerRole = (ownerProfile.data()?['role'] ?? '').toString();
         final notification = db.collection('notifications').doc();
         await notification.set({
           'notificationId': notification.id,
           'recipientUid': ownerUid,
-          'recipientRole': '',
+          'recipientRole': ownerRole,
           'senderUid': uid,
           'senderEmail': user.email ?? '',
           'senderName': latest.data()?['name'] ?? 'مستخدم',
