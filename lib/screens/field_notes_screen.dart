@@ -511,7 +511,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
 
   String _fileBaseName(Map<String,dynamic> data) {
     final safe = (data['title'] ?? 'field_note').toString()
-        .replaceAll(RegExp(r'[^a-zA-Z0-9_\\-\\u0600-\\u06FF]'), '_')
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_\u0600-\u06FF]'), '_')
         .replaceAll(RegExp(r'_+'), '_');
     final stamp = DateFormat('yyyyMMdd_HHmmss').format(_noteDate(data));
     return '${safe.isEmpty ? 'field_note' : safe}_$stamp';
