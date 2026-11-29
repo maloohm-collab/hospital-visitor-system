@@ -187,56 +187,6 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
     }
   }
 
-  Future<void> _likeMessage(DocumentSnapshot<Map<String, dynamic>> doc) async {
-    final message = doc.data() ?? <String, dynamic>{};
-    if (message['recipientUid'] != uid) {
-      toast('الإعجاب متاح لمستلم الملاحظة فقط.');
-      return;
-    }
-    if (message['liked'] == true) {
-      toast('سبق تسجيل إعجابك بهذه الملاحظة.');
-      return;
-    }
-    try {
-      final profile = await db.collection('users').doc(uid).get();
-      final profileData = profile.data() ?? <String, dynamic>{};
-      final senderUid = (message['senderUid'] ?? '').toString();
-      if (senderUid.isEmpty) throw StateError('تعذر تحديد مرسل الملاحظة.');
-      final notificationRef = db.collection('notifications').doc();
-      final batch = db.batch();
-      batch.update(doc.reference, {
-        'read': true,
-        'readAt': FieldValue.serverTimestamp(),
-        'liked': true,
-        'likedAt': FieldValue.serverTimestamp(),
-        'likedByUid': uid,
-        'likedByName': personName(profileData),
-      });
-      batch.set(notificationRef, {
-        'notificationId': notificationRef.id,
-        'recipientUid': senderUid,
-        'recipientRole': (message['senderRole'] ?? '').toString(),
-        'senderUid': uid,
-        'senderEmail': auth.currentUser?.email ?? '',
-        'senderName': personName(profileData),
-        'title': 'تم الاطلاع على ملاحظتك',
-        'body': 'اطّلع ' + personName(profileData) + ' على ملاحظتك وأعجب بها 👍',
-        'priority': 'normal',
-        'read': false,
-        'kind': 'staff_message_liked',
-        'relatedId': doc.id,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      await batch.commit();
-      if (mounted) toast('تم تسجيل الإعجاب وإشعار صاحب الملاحظة.');
-    } on FirebaseException catch (e) {
-      toast('تعذر تسجيل الإعجاب (${e.code}).');
-    } catch (e) {
-      toast(e.toString().replaceFirst('Bad state: ', ''));
-    }
-  }
-
-
   Future<void> compose() async {
     final snapshot = await db.collection('users').where('status', isEqualTo: 'active').get();
     if (!mounted) return;
