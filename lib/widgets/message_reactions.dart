@@ -84,32 +84,40 @@ class MessageReactions extends StatelessWidget {
       });
       final latest = await ref.get();
       if (latest.exists && ownerUid.isNotEmpty && ownerUid != uid) {
-        final ownerProfiles = await db.collection('users')
-            .where(FieldPath.documentId, isEqualTo: ownerUid)
-            .where('status', isEqualTo: 'active')
-            .limit(1)
-            .get();
-        final ownerRole = ownerProfiles.docs.isEmpty
-            ? ''
-            : (ownerProfiles.docs.first.data()['role'] ?? '').toString();
-        final notification = db.collection('notifications').doc();
-        await notification.set({
-          'notificationId': notification.id,
-          'recipientUid': ownerUid,
-          'recipientRole': ownerRole,
-          'senderUid': uid,
-          'senderEmail': user.email ?? '',
-          'senderName': latest.data()?['name'] ?? 'مستخدم',
-          'title': 'تفاعل جديد على $contentLabel',
-          'body': '${latest.data()?['name'] ?? 'مستخدم'} تفاعل بـ $emoji على $contentLabel',
-          'priority': 'normal',
-          'read': false,
-          'kind': 'content_reaction',
-          'relatedId': contentRef.id,
-          'relatedType': contentRef.parent.id,
-          'reaction': emoji,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        try {
+          final ownerProfiles = await db.collection('users')
+              .where(FieldPath.documentId, isEqualTo: ownerUid)
+              .where('status', isEqualTo: 'active')
+              .limit(1)
+              .get();
+          if (ownerProfiles.docs.isNotEmpty) {
+            final ownerRole = (ownerProfiles.docs.first.data()['role'] ?? '').toString();
+            final notification = db.collection('notifications').doc();
+            await notification.set({
+              'notificationId': notification.id,
+              'recipientUid': ownerUid,
+              'recipientRole': ownerRole,
+              'senderUid': uid,
+              'senderEmail': user.email ?? '',
+              'senderName': latest.data()?['name'] ?? 'مستخدم',
+              'title': 'تفاعل جديد على $contentLabel',
+              'body': '${latest.data()?['name'] ?? 'مستخدم'} تفاعل بـ $emoji على $contentLabel',
+              'priority': 'normal',
+              'read': false,
+              'kind': 'content_reaction',
+              'relatedId': contentRef.id,
+              'relatedType': contentRef.parent.id,
+              'reaction': emoji,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+          }
+        } catch (_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('تم حفظ التفاعل، لكن تعذر إرسال إشعار لصاحب المحتوى.')),
+            );
+          }
+        }
       }
     } on FirebaseException catch (error) {
       if (context.mounted) {
