@@ -508,6 +508,29 @@ service cloud.firestore {
         )
       );
 
+      match /views/{viewerUid} {
+        function parentReport() {
+          return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
+        }
+        function canViewReport() {
+          return isActiveUser() && (
+            isActiveSupervisor()
+            || parentReport().createdBy == request.auth.uid
+            || (isActiveAdmin() && parentReport().destination == 'admin'
+              && parentReport().status in ['forwarded', 'acknowledged'])
+          );
+        }
+        allow get, list: if canViewReport();
+        allow create: if canViewReport()
+          && request.auth.uid == viewerUid
+          && request.auth.uid != parentReport().createdBy
+          && request.resource.data.keys().hasOnly(['viewerUid', 'viewedAt'])
+          && request.resource.data.keys().hasAll(['viewerUid', 'viewedAt'])
+          && request.resource.data.viewerUid == request.auth.uid
+          && request.resource.data.viewedAt == request.time;
+        allow update, delete: if false;
+      }
+
       match /reactions/{reactorUid} {
         allow get, list: if isActiveUser() && (
           isActiveSupervisor()
@@ -866,8 +889,7 @@ service cloud.firestore {
               || (request.resource.data.relatedType == 'duty_reports'
                 && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId))
                 && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.createdBy == request.resource.data.recipientUid
-                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.adminReadAt is timestamp
-                && isActiveAdmin())
+                && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)/views/$(request.auth.uid)))
             )
           )
           || (
