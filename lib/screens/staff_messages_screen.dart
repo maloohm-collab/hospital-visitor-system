@@ -1837,11 +1837,13 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
                         ),
                       ),
                       const SizedBox(width: 8),
-                      MessageReactions(
-                        contentRef: doc.reference,
-                        ownerUid: (d['senderUid'] ?? '').toString(),
-                        contentLabel: 'الرسالة',
-                        canReact: d['recipientUid'] == uid,
+                      Expanded(
+                        child: MessageReactions(
+                          contentRef: doc.reference,
+                          ownerUid: (d['senderUid'] ?? '').toString(),
+                          contentLabel: 'الرسالة',
+                          canReact: d['recipientUid'] == uid,
+                        ),
                       ),
                     ],
                   ),
