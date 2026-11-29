@@ -12,6 +12,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../widgets/official_hospital_header.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/message_reactions.dart';
 
 class ReportCenterScreen extends StatefulWidget {
   const ReportCenterScreen({super.key, required this.userRole});
@@ -858,6 +859,13 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   Text(
                     'الحالة: $status',
                     style: const TextStyle(fontWeight: FontWeight.w800, color: navy),
+                  ),
+                  const SizedBox(height: 6),
+                  MessageReactions(
+                    contentRef: doc.reference,
+                    ownerUid: (d['createdBy'] ?? '').toString(),
+                    contentLabel: 'التقرير',
+                    canReact: user?.uid != (d['createdBy'] ?? '').toString(),
                   ),
                   if (!admin && d['adminReadAt'] is Timestamp)
                     Text(
