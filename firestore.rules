@@ -508,40 +508,6 @@ service cloud.firestore {
         )
       );
 
-      // Reactions belong directly to the field note (not to a comment).
-      // Any active user who can read the parent note may react, including its author.
-      match /reactions/{reactorUid} {
-        function parentNote() {
-          return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
-        }
-        function canAccessParentNote() {
-          return isActiveUser()
-            && (parentNote().senderUid == request.auth.uid
-              || request.auth.uid in parentNote().recipientUids
-              || (parentNote().recipientMode == 'all_supervisors'
-                && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'supervisor'));
-        }
-        allow get, list: if canAccessParentNote();
-        allow create: if canAccessParentNote()
-          && request.auth.uid == reactorUid
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
-          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.name is string
-          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
-          && request.resource.data.updatedAt == request.time;
-        allow update: if canAccessParentNote()
-          && request.auth.uid == reactorUid
-          && resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
-          && request.resource.data.name is string
-          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
-          && request.resource.data.updatedAt == request.time;
-        allow delete: if canAccessParentNote()
-          && request.auth.uid == reactorUid
-          && resource.data.uid == request.auth.uid;
-      }
-
       match /views/{viewerUid} {
         function parentReport() {
           return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
@@ -1317,6 +1283,40 @@ service cloud.firestore {
         && request.resource.data.body.size() <= 12000
         && request.resource.data.updatedAt == request.time;
       allow delete: if isActiveAdmin();
+
+      // Reactions belong directly to the field note (not to a comment).
+      // Any active user who can read the parent note may react, including its author.
+      match /reactions/{reactorUid} {
+        function parentNote() {
+          return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
+        }
+        function canAccessParentNote() {
+          return isActiveUser()
+            && (parentNote().senderUid == request.auth.uid
+              || request.auth.uid in parentNote().recipientUids
+              || (parentNote().recipientMode == 'all_supervisors'
+                && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'supervisor'));
+        }
+        allow get, list: if canAccessParentNote();
+        allow create: if canAccessParentNote()
+          && request.auth.uid == reactorUid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'name', 'emoji', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow update: if canAccessParentNote()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          && request.resource.data.name is string
+          && request.resource.data.emoji in ['👍', '❤️', '😡', '😂', '🙏']
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if canAccessParentNote()
+          && request.auth.uid == reactorUid
+          && resource.data.uid == request.auth.uid;
+      }
 
       match /views/{viewerUid} {
         function parentNote() {
