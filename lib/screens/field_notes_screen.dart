@@ -12,6 +12,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../widgets/message_reactions.dart';
 
 class FieldNotesScreen extends StatefulWidget {
   const FieldNotesScreen({super.key, required this.userRole});
@@ -786,6 +787,12 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           Text('المستلمون: '+((d['recipientNames'] as List? ?? []).join('، '))),
           
         ]))),
+        MessageReactions(
+          contentRef: widget.note.reference,
+          ownerUid: (d['senderUid'] ?? '').toString(),
+          contentLabel: 'التقرير الميداني',
+          canReact: FirebaseAuth.instance.currentUser?.uid != (d['senderUid'] ?? '').toString(),
+        ),
         const SizedBox(height:12),const Text('الردود والتعليقات',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:widget.note.reference.collection('comments').orderBy('createdAt').snapshots(),builder:(c,s){
           if(!s.hasData)return const Center(child:CircularProgressIndicator());
