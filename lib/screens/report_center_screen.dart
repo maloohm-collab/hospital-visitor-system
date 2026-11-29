@@ -476,15 +476,27 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   }
 
   Future<void> _markReportRead(DocumentSnapshot<Map<String, dynamic>> doc) async {
-    if (!admin || doc.data()?['adminReadAt'] is Timestamp) return;
+    final report = doc.data() ?? <String, dynamic>{};
+    final uid = user?.uid ?? '';
+    final ownerUid = (report['createdBy'] ?? '').toString();
+    if (uid.isEmpty || uid == ownerUid) return;
     try {
-      await doc.reference.update({'adminReadAt': FieldValue.serverTimestamp()});
-      final report = doc.data() ?? <String, dynamic>{};
-      await MessageReactions.notifyViewed(
-        contentRef: doc.reference,
-        ownerUid: (report['createdBy'] ?? '').toString(),
-        contentLabel: 'التقرير',
-      );
+      final viewRef = doc.reference.collection('views').doc(uid);
+      final existingView = await viewRef.get();
+      if (!existingView.exists) {
+        await viewRef.set({
+          'viewerUid': uid,
+          'viewedAt': FieldValue.serverTimestamp(),
+        });
+        await MessageReactions.notifyViewed(
+          contentRef: doc.reference,
+          ownerUid: ownerUid,
+          contentLabel: 'التقرير',
+        );
+      }
+      if (admin && report['adminReadAt'] is! Timestamp) {
+        await doc.reference.update({'adminReadAt': FieldValue.serverTimestamp()});
+      }
     } on FirebaseException catch (error) {
       _message('تعذر تسجيل قراءة التقرير (${error.code}).');
     }
@@ -924,7 +936,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     children: [
                       OutlinedButton.icon(
                         onPressed: () async {
-                          if (admin) await _markReportRead(doc);
+                          await _markReportRead(doc);
                           await _previewReport(d);
                         },
                         icon: const Icon(Icons.visibility_outlined),
