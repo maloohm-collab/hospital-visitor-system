@@ -511,9 +511,10 @@ service cloud.firestore {
       match /reactions/{reactorUid} {
         allow get, list: if isActiveUser() && (
           isActiveSupervisor()
-          || resource.data.createdBy == request.auth.uid
-          || (isActiveAdmin() && resource.data.destination == 'admin'
-            && resource.data.status in ['forwarded', 'acknowledged'])
+          || get(/databases/$(database)/documents/duty_reports/$(reportId)).data.createdBy == request.auth.uid
+          || (isActiveAdmin()
+            && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.destination == 'admin'
+            && get(/databases/$(database)/documents/duty_reports/$(reportId)).data.status in ['forwarded', 'acknowledged'])
         );
         allow create: if isActiveUser()
           && request.auth.uid == reactorUid
