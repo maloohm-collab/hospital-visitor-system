@@ -1248,10 +1248,20 @@ service cloud.firestore {
       allow delete: if isActiveAdmin();
 
       match /views/{viewerUid} {
-        allow get, list: if isParticipant();
-        allow create: if isParticipant()
+        function parentNote() {
+          return get(/databases/$(database)/documents/field_notes/$(noteId)).data;
+        }
+        function isParentParticipant() {
+          return isActiveUser()
+            && (parentNote().senderUid == request.auth.uid
+              || request.auth.uid in parentNote().recipientUids
+              || (parentNote().recipientMode == 'all_supervisors'
+                && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'supervisor'));
+        }
+        allow get, list: if isParentParticipant();
+        allow create: if isParentParticipant()
           && request.auth.uid == viewerUid
-          && request.auth.uid != resource.data.senderUid
+          && request.auth.uid != parentNote().senderUid
           && request.resource.data.keys().hasOnly(['viewerUid', 'viewedAt'])
           && request.resource.data.keys().hasAll(['viewerUid', 'viewedAt'])
           && request.resource.data.viewerUid == request.auth.uid
