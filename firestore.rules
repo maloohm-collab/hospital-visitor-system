@@ -1159,7 +1159,7 @@ service cloud.firestore {
         && request.resource.data.body.size() >= 2
         && request.resource.data.body.size() <= 12000
         && request.resource.data.updatedAt == request.time;
-      allow delete: if false;
+      allow delete: if isActiveAdmin();
 
       match /comments/{commentId} {
         function parentNote() {
@@ -1188,7 +1188,8 @@ service cloud.firestore {
           && request.resource.data.body.size() >= 1
           && request.resource.data.body.size() <= 3000
           && request.resource.data.createdAt == request.time;
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isActiveAdmin();
       }
     }
 
