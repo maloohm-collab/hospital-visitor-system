@@ -1133,8 +1133,15 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
 
   Future<void> markRead(DocumentSnapshot<Map<String, dynamic>> doc) async {
     if (doc.data()?['read'] == true || doc.data()?['recipientUid'] != uid) return;
-    try { await doc.reference.update({'read': true, 'readAt': FieldValue.serverTimestamp()}); }
-    catch (_) { toast('تعذر تحديث حالة القراءة.'); }
+    try {
+      await doc.reference.update({'read': true, 'readAt': FieldValue.serverTimestamp()});
+      final message = doc.data() ?? <String, dynamic>{};
+      await MessageReactions.notifyViewed(
+        contentRef: doc.reference,
+        ownerUid: (message['senderUid'] ?? '').toString(),
+        contentLabel: 'الرسالة',
+      );
+    } catch (_) { toast('تعذر تحديث حالة القراءة.'); }
   }
 
   Future<void> reply(DocumentSnapshot<Map<String, dynamic>> doc) async {
@@ -1789,6 +1796,13 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
             if (sent && d['liked'] == true)
               const Text('اطّلع المستلم على الملاحظة وأعجب بها 👍',
                 style: TextStyle(color: teal, fontWeight: FontWeight.w800)),
+            if (sent)
+              MessageReactions(
+                contentRef: doc.reference,
+                ownerUid: (d['senderUid'] ?? '').toString(),
+                contentLabel: 'الرسالة',
+                canReact: false,
+              ),
           ]),
           trailing: archive
               ? (admin && !sent
