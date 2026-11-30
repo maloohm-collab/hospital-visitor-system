@@ -27,7 +27,7 @@ String _roleDescriptorFromValues(Map<String, dynamic> values) {
 String _normalizedTemplateFieldLabel(String label) => label
     .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
     .replaceAll('ى', 'ي')
-    .replaceAll(RegExp(r'\\s+'), '')
+    .replaceAll(RegExp(r'\s+'), '')
     .trim();
 
 bool _isAutomaticTemplateDateField(String label) {
