@@ -470,6 +470,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     final ref=db.collection('field_notes').doc();
     await ref.set({'noteId':ref.id,'title':title,'body':body,'templateId':templateId,'templateTitle':templateTitle,
       'fieldValues':values,'fieldDefinitions':fieldDefinitions,'bodyTemplate':bodyTemplate,
+      'roleDescriptorEnabled':values.containsKey(_roleLabelKey)&&values.containsKey(_roleNameKey),
       'senderUid':uid,'senderName':profile.data()?['displayName']??'مستخدم',
       'senderRole':widget.userRole,'recipientMode':broadcast?'all_supervisors':'selected',
       'recipientUids':ids,'recipientNames':names,
@@ -1018,13 +1019,9 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
               textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
           const Divider(height:24,thickness:1.2,color:Colors.black),
           const SizedBox(height:14),
-          if(_orderedEntries(d,0).isNotEmpty) ...[
-            const Text('مسؤول الطوارئ',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-            ..._orderedEntries(d,0).map((entry)=>Padding(
-              padding:const EdgeInsets.symmetric(vertical:4),
-              child:Text(_fieldLabel(d,entry.key)+': '+entry.value.toString(),
-                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
-            )),
+          if(_roleDescriptor(d).isNotEmpty) ...[
+            Text(_roleDescriptor(d),
+              style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
             const SizedBox(height:8),
           ],
           if(_orderedEntries(d,1).isNotEmpty) ...[
