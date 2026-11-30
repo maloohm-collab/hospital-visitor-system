@@ -594,6 +594,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       'شركة الصخرة للخدمات والاستشارات الأمنية',
       '',
       (data['title'] ?? 'تقرير ملاحظة ميدانية').toString(),
+      'اليوم: ${_arabicWeekday(date)}',
       'التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}',
       'الوقت: ${DateFormat('HH:mm').format(date)}',
       '',
@@ -875,7 +876,8 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
             style:const TextStyle(color:Colors.black,fontSize:22,fontWeight:FontWeight.bold)),
           const SizedBox(height:12),
           if(d['createdAt'] is Timestamp)
-            Text('التاريخ: '+DateFormat('yyyy/MM/dd').format((d['createdAt'] as Timestamp).toDate().toLocal())+
+            Text('اليوم: '+_arabicWeekday((d['createdAt'] as Timestamp).toDate().toLocal())+
+              '     التاريخ: '+DateFormat('yyyy/MM/dd').format((d['createdAt'] as Timestamp).toDate().toLocal())+
               '     الوقت: '+DateFormat('HH:mm').format((d['createdAt'] as Timestamp).toDate().toLocal()),
               textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
           const Divider(height:24,thickness:1.2,color:Colors.black),
