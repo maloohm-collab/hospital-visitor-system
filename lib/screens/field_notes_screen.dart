@@ -14,6 +14,58 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/message_reactions.dart';
 
+const String _roleLabelKey = '__roleLabel';
+const String _roleNameKey = '__roleName';
+
+String _roleDescriptorFromValues(Map<String, dynamic> values) {
+  final label = (values[_roleLabelKey] ?? '').toString().trim();
+  final name = (values[_roleNameKey] ?? '').toString().trim();
+  if (label.isEmpty || name.isEmpty) return '';
+  return '$label: $name';
+}
+
+String _normalizedTemplateFieldLabel(String label) => label
+    .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
+    .replaceAll('ى', 'ي')
+    .replaceAll(RegExp(r'\\s+'), '')
+    .trim();
+
+bool _isAutomaticTemplateDateField(String label) {
+  final value = _normalizedTemplateFieldLabel(label);
+  return value == 'اليوم' || value == 'التاريخ' || value == 'الوقت' ||
+      value.contains('تاريخالتقرير') || value.contains('وقتالقرير');
+}
+
+int _templateMainFieldOrder(String label) {
+  final value = _normalizedTemplateFieldLabel(label);
+  if (value.contains('الاسم') || value.startsWith('اسم') ||
+      value.contains('اسمالمصاب') || value.contains('اسمالشخص') ||
+      value.contains('اسمالمريض')) return 0;
+  if (value.contains('منطقةالسكن') || value.contains('مكانالسكن') ||
+      value == 'السكن' || value == 'المنطقة') return 1;
+  if (value == 'العمر' || value.contains('عمر')) return 2;
+  if (value.contains('عددالمرافقين') || value.contains('المرافقين')) return 3;
+  return 4;
+}
+
+int _templatePreviewFieldGroup(Map<String, dynamic> field) {
+  final label = (field['label'] ?? field['key'] ?? '').toString();
+  if (_isAutomaticTemplateDateField(label)) return 3;
+  return _templateMainFieldOrder(label) < 4 ? 1 : 2;
+}
+
+List<Map<String, dynamic>> _orderedPreviewTemplateFields(
+    List<Map<String, dynamic>> fields) {
+  final result = fields.where((field) => _templatePreviewFieldGroup(field) != 3).toList();
+  result.sort((a, b) {
+    final group = _templatePreviewFieldGroup(a).compareTo(_templatePreviewFieldGroup(b));
+    return group != 0 ? group :
+        _templateMainFieldOrder((a['label'] ?? '').toString())
+            .compareTo(_templateMainFieldOrder((b['label'] ?? '').toString()));
+  });
+  return result;
+}
+
 class FieldNotesScreen extends StatefulWidget {
   const FieldNotesScreen({super.key, required this.userRole});
   final String userRole;
@@ -210,7 +262,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     searchController.dispose();
     if(t==null||!mounted)return;
     final data=t.data();
-    final fields=_orderedPreviewFields((data['fields'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList());
+    final fields=_orderedPreviewTemplateFields((data['fields'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList());
     final controllers=<String,TextEditingController>{};
     for(final f in fields){controllers[f['key']]=TextEditingController();}
     final roleDescriptorEnabled=data['roleDescriptorEnabled']==true;
@@ -334,7 +386,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                           Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
                           Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                           const Divider(color:Colors.black54,height:22),
-                          if(roleDescriptorEnabled && _roleDescriptor({'fieldValues':reportValues}).isNotEmpty) ...[
+                          if(roleDescriptorEnabled && _roleDescriptorFromValues(reportValues).isNotEmpty) ...[
                             Text(_roleDescriptor({'fieldValues':reportValues}),
                               style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
                             const SizedBox(height:10),
@@ -620,16 +672,8 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       .replaceAll(RegExp(r'\s+'), '')
       .trim();
 
-  static const _roleLabelKey = '__roleLabel';
-  static const _roleNameKey = '__roleName';
-
-  String _roleDescriptor(Map<String, dynamic> data) {
-    final values = (data['fieldValues'] as Map? ?? {});
-    final label = (values[_roleLabelKey] ?? '').toString().trim();
-    final name = (values[_roleNameKey] ?? '').toString().trim();
-    if (label.isEmpty || name.isEmpty) return '';
-    return '$label: $name';
-  }
+  String _roleDescriptor(Map<String, dynamic> data) =>
+      _roleDescriptorFromValues((data['fieldValues'] as Map? ?? {}).cast<String, dynamic>());
 
   bool _isAutomaticDateField(String label) {
     final value = _normalizedFieldLabel(label);
