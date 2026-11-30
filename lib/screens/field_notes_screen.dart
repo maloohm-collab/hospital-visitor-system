@@ -387,25 +387,25 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                           Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                           const Divider(color:Colors.black54,height:22),
                           if(roleDescriptorEnabled && _roleDescriptorFromValues(reportValues).isNotEmpty) ...[
-                            Text(_roleDescriptor({'fieldValues':reportValues}),
+                            Text(_roleDescriptorFromValues(reportValues),
                               style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
                             const SizedBox(height:10),
                           ],
-                          if(fields.any((field)=>_previewFieldGroup(field)==1)) ...[
+                          if(fields.any((field)=>_templatePreviewFieldGroup(field)==1)) ...[
                             const Text('المعلومات الرئيسية والبيانات',
                               style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
                             const Divider(color:Colors.black54,height:10,thickness:1.2),
-                            ...fields.where((field)=>_previewFieldGroup(field)==1).map((field)=>Padding(
+                            ...fields.where((field)=>_templatePreviewFieldGroup(field)==1).map((field)=>Padding(
                               padding:const EdgeInsets.symmetric(vertical:3),
                               child:Text((field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
                                 style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
                             )),
                           ],
-                          if(fields.any((field)=>_previewFieldGroup(field)==2)) ...[
+                          if(fields.any((field)=>_templatePreviewFieldGroup(field)==2)) ...[
                             const Divider(color:Colors.black54,height:18),
                             const Text('البيانات التفصيلية',
                               style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-                            ...fields.where((field)=>_previewFieldGroup(field)==2).map((field)=>Padding(
+                            ...fields.where((field)=>_templatePreviewFieldGroup(field)==2).map((field)=>Padding(
                               padding:const EdgeInsets.symmetric(vertical:3),
                               child:Text((field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
                                 style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
