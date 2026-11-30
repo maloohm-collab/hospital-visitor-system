@@ -75,42 +75,42 @@ class FieldNotesScreen extends StatefulWidget {
 
 class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerProviderStateMixin {
   final db = FirebaseFirestore.instance;
-  final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+  String get uid => FirebaseAuth.instance.currentUser?.uid ?? '';
   late final tabs = TabController(length: 2, vsync: this);
   bool get admin => widget.userRole == 'admin';
   bool get canWrite => admin || widget.userRole == 'supervisor';
   bool selectionMode = false;
-  final Set<String> selectedIncoming = <String>{};
+  final Set<String> selectedNoteIds = <String>{};
   @override
   void dispose() { tabs.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(selectionMode && tabs.index == 0
-        ? 'تم تحديد ${selectedIncoming.length} ملاحظة'
+    appBar: AppBar(title: Text(selectionMode
+        ? 'تم تحديد ${selectedNoteIds.length} ملاحظة'
         : 'الملاحظات الميدانية'),
       actions: [
-        if (admin && tabs.index == 0)
+        if (canWrite)
           IconButton(
             tooltip: selectionMode ? 'إلغاء التحديد' : 'تحديد الملاحظات',
             icon: Icon(selectionMode ? Icons.close : Icons.checklist),
             onPressed: () => setState(() {
               selectionMode = !selectionMode;
-              selectedIncoming.clear();
+              selectedNoteIds.clear();
             }),
           ),
-        if (admin && selectionMode && tabs.index == 0)
+        if (canWrite && selectionMode)
           IconButton(
-            tooltip: 'حذف المحدد',
+            tooltip: 'إزالة المحدد من القائمة',
             icon: const Icon(Icons.delete_outline),
-            onPressed: selectedIncoming.isEmpty ? null : () => _deleteSelectedNotes(),
+            onPressed: selectedNoteIds.isEmpty ? null : _removeSelectedNotes,
           ),
         if (admin) IconButton(icon: const Icon(Icons.library_books_outlined), tooltip: 'إدارة النماذج',
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FieldTemplateManager()))),
       ],
       bottom: TabBar(controller: tabs, onTap: (_) => setState(() {
         selectionMode = false;
-        selectedIncoming.clear();
+        selectedNoteIds.clear();
       }), tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')])),
     floatingActionButton: canWrite ? FloatingActionButton.extended(onPressed: compose,
       icon: const Icon(Icons.note_add_outlined), label: const Text('ملاحظة جديدة')) : null,
@@ -118,99 +118,121 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
   );
 
   Widget list(bool incoming) {
+    final currentUid = uid;
     final q = !incoming
-      ? db.collection('field_notes').where('senderUid', isEqualTo: uid)
+      ? db.collection('field_notes').where('senderUid', isEqualTo: currentUid)
       : widget.userRole == 'supervisor'
         ? db.collection('field_notes').where(Filter.or(
-            Filter('recipientUids', arrayContains: uid),
+            Filter('recipientUids', arrayContains: currentUid),
             Filter('recipientMode', isEqualTo: 'all_supervisors'),
           ))
-        : db.collection('field_notes').where('recipientUids', arrayContains: uid);
-    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream: q.snapshots(), builder: (c,s) {
-      if (s.hasError) return const Center(child: Text('تعذر تحميل الملاحظات.'));
-      if (!s.hasData) return const Center(child: CircularProgressIndicator());
-      final docs = s.data!.docs.where((d) => !(incoming
-        && d.data()['senderUid'] == uid
-        && d.data()['recipientMode'] == 'all_supervisors')).toList();
-      if (docs.isEmpty) return Center(child: Text(incoming ? 'لا توجد ملاحظات واردة.' : 'لا توجد ملاحظات مرسلة.'));
-      return ListView(children: docs.map((d) {
-        final v=d.data();
-        final canSelect = admin && incoming && selectionMode;
-        return Card(child: ListTile(
-          leading: canSelect
-            ? Checkbox(
-                value: selectedIncoming.contains(d.id),
-                onChanged: (value) => setState(() {
-                  if (value == true) { selectedIncoming.add(d.id); }
-                  else { selectedIncoming.remove(d.id); }
-                }),
-              )
-            : const Icon(Icons.assignment_outlined),
-          title: Text(v['title'] ?? 'ملاحظة ميدانية'),
-          subtitle: Text((v['body'] ?? '') + '\n' + (incoming ? 'من: ' : 'إلى: ') +
-            (incoming ? (v['senderName'] ?? '') : ((v['recipientNames'] as List? ?? []).join('، ')))),
-          isThreeLine: true,
-          onLongPress: admin && incoming && !selectionMode
-            ? () => setState(() { selectionMode = true; selectedIncoming.add(d.id); })
-            : null,
-          onTap: canSelect
-            ? () => setState(() {
-                if (selectedIncoming.contains(d.id)) { selectedIncoming.remove(d.id); }
-                else { selectedIncoming.add(d.id); }
-              })
-            : () => Navigator.push(context, MaterialPageRoute(builder: (_) =>
-                FieldNoteDetail(note:d, canEdit: d.data()['senderUid'] == uid || admin, isAdmin: admin))),
-        ));
-      }).toList());
-    });
+        : db.collection('field_notes').where('recipientUids', arrayContains: currentUid);
+
+    return StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
+      stream: q.snapshots(),
+      builder: (c,s) {
+        if (s.hasError) {
+          return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('تعذر تحميل ${incoming ? 'الواردة' : 'المرسلة'}: ${s.error}'),
+          ));
+        }
+        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        final docs = s.data!.docs.where((d) {
+          final data = d.data();
+          final hiddenFor = (data['hiddenFor'] as List? ?? const []);
+          if (hiddenFor.contains(currentUid)) return false;
+          return !(incoming && data['senderUid'] == currentUid
+            && data['recipientMode'] == 'all_supervisors');
+        }).toList()
+          ..sort((a,b) {
+            final av = a.data()['createdAt'], bv = b.data()['createdAt'];
+            final ad = av is Timestamp ? av : Timestamp(0,0);
+            final bd = bv is Timestamp ? bv : Timestamp(0,0);
+            return bd.compareTo(ad);
+          });
+        if (docs.isEmpty) return Center(child: Text(
+          incoming ? 'لا توجد ملاحظات واردة.' : 'لا توجد ملاحظات مرسلة.'));
+        return ListView.builder(
+          itemCount: docs.length,
+          itemBuilder: (context,index) {
+            final d=docs[index], v=d.data();
+            final canSelect=canWrite && selectionMode;
+            final selected=selectedNoteIds.contains(d.id);
+            final recipients=(v['recipientNames'] as List? ?? const []).join('، ');
+            final subtitle=(v['body'] ?? '').toString()+'\n'+
+              (incoming?'من: ':'إلى: ')+
+              (incoming?(v['senderName'] ?? '').toString():recipients);
+            return Card(
+              color: const Color(0xFF173B60),
+              child: ListTile(
+                leading: canSelect
+                  ? Checkbox(
+                      value:selected,
+                      activeColor:Colors.white,
+                      checkColor:const Color(0xFF173B60),
+                      side:const BorderSide(color:Colors.white70),
+                      onChanged:(value)=>setState(() {
+                        if(value==true){selectedNoteIds.add(d.id);}
+                        else{selectedNoteIds.remove(d.id);}
+                      }),
+                    )
+                  : const Icon(Icons.assignment_outlined,color:Colors.white),
+                title:Text((v['title'] ?? 'ملاحظة ميدانية').toString(),
+                  style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+                subtitle:Text(subtitle,maxLines:4,overflow:TextOverflow.ellipsis,
+                  style:const TextStyle(color:Colors.white,height:1.4)),
+                isThreeLine:true,
+                onLongPress:canWrite && !selectionMode
+                  ?()=>setState((){selectionMode=true;selectedNoteIds.add(d.id);})
+                  :null,
+                onTap:canSelect
+                  ?()=>setState(() {
+                    if(selected){selectedNoteIds.remove(d.id);}
+                    else{selectedNoteIds.add(d.id);}
+                  })
+                  :()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>
+                    FieldNoteDetail(note:d,canEdit:v['senderUid']==currentUid||admin,isAdmin:admin))),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
-  Future<void> _deleteSelectedNotes() async {
-    final targets = selectedIncoming.toList();
-    if (targets.isEmpty) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('تأكيد حذف الملاحظات'),
-        content: Text('سيتم حذف ${targets.length} ملاحظة واردة نهائياً، مع ردودها وتعليقاتها. هل تريد المتابعة؟'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
-    try {
-      for (final noteId in targets) {
-        final ref = db.collection('field_notes').doc(noteId);
-        final comments = await ref.collection('comments').get();
-        for (var start = 0; start < comments.docs.length; start += 450) {
-          final batch = db.batch();
-          for (final commentDoc in comments.docs.skip(start).take(450)) {
-            batch.delete(commentDoc.reference);
-          }
-          await batch.commit();
-        }
-        await ref.delete();
+  Future<void> _removeSelectedNotes() async {
+    final targets=selectedNoteIds.toList();
+    if(targets.isEmpty)return;
+    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      title:const Text('تأكيد إزالة الملاحظات'),
+      content:Text('ستتم إزالة ${targets.length} ملاحظة من قائمتك فقط، ولن تُحذف من صندوق بقية المستلمين. هل تريد المتابعة؟'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
+        FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.red),
+          onPressed:()=>Navigator.pop(c,true),child:const Text('إزالة')),
+      ],
+    ));
+    if(yes!=true||!mounted)return;
+    try{
+      final batch=db.batch();
+      for(final noteId in targets){
+        batch.update(db.collection('field_notes').doc(noteId),
+          {'hiddenFor':FieldValue.arrayUnion([uid])});
       }
-      if (!mounted) return;
-      setState(() {
-        selectedIncoming.clear();
-        selectionMode = false;
-      });
+      await batch.commit();
+      if(!mounted)return;
+      setState((){selectedNoteIds.clear();selectionMode=false;});
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم حذف ${targets.length} ملاحظة واردة.')),
-      );
-    } on FirebaseException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر إتمام الحذف (' + e.code + '). تحقق من نشر قواعد Firestore الجديدة.')),
-        );
-      }
+        SnackBar(content:Text('تمت إزالة ${targets.length} ملاحظة من قائمتك.')));
+    }on FirebaseException catch(e){
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('تعذرت إزالة الملاحظات (${e.code}). تحقق من نشر قواعد Firestore المحدّثة.')));
+    }catch(e){
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('حدث خطأ غير متوقع أثناء إزالة الملاحظات: $e')));
     }
   }
 
@@ -488,7 +510,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
   }
 
   Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values,List<Map<String,dynamic>> fieldDefinitions,String bodyTemplate,DateTime createdAt) async {
-    final users=await db.collection('users').where('status',isEqualTo:'active').get();
+    if(uid.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تحديد حساب المرسل. أعد تسجيل الدخول ثم حاول مجدداً.')));return;}\n    try{\n    final users=await db.collection('users').where('status',isEqualTo:'active').get();
     final eligible=users.docs.where((u)=>u.id!=uid&&['admin','supervisor'].contains(u.data()['role'])).toList();
     final supervisors=eligible.where((u)=>u.data()['role']=='supervisor').toList();
     final selected=<String>{};
@@ -526,8 +548,15 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       'senderUid':uid,'senderName':profile.data()?['displayName']??'مستخدم',
       'senderRole':widget.userRole,'recipientMode':broadcast?'all_supervisors':'selected',
       'recipientUids':ids,'recipientNames':names,
-      'createdAt':Timestamp.fromDate(createdAt),'updatedAt':FieldValue.serverTimestamp()});
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال الملاحظة.')));
+      'createdAt':FieldValue.serverTimestamp(),'updatedAt':FieldValue.serverTimestamp()});
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال الملاحظة بنجاح وظهرت في المرسلة.')));
+    }on FirebaseException catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('لم يتم إرسال الملاحظة (${e.code}). لم تُحفظ في قاعدة البيانات.')));
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content:Text('لم يتم إرسال الملاحظة بسبب خطأ غير متوقع: $e')));
+    }
   }
 }
 
