@@ -312,6 +312,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                           Text(reportTitle,textAlign:TextAlign.center,
                             style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
                           const SizedBox(height:10),
+                          Text('اليوم: '+_arabicWeekday(previewTime)),
                           Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
                           Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                           const Divider(color:Colors.black54,height:22),
@@ -576,6 +577,8 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           ? (data['createdAt'] as Timestamp).toDate().toLocal()
           : DateTime.now();
 
+  String _arabicWeekday(DateTime date) => const ['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'][date.weekday - 1];
+
   String _fieldLabel(Map<String,dynamic> data, String key) {
     for (final field in (data['fieldDefinitions'] as List? ?? []).whereType<Map>()) {
       if (field['key']?.toString() == key) return (field['label'] ?? key).toString();
@@ -642,6 +645,8 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
                 textAlign: pw.TextAlign.center,
                 style: pw.TextStyle(font: bold, fontSize: 19, color: PdfColors.black)),
               pw.SizedBox(height: 12),
+              pw.Text(_shapeArabic('اليوم: ${_arabicWeekday(date)}'),
+                style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
               pw.Text(_shapeArabic('التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}'),
                 style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
               pw.Text(_shapeArabic('الوقت: ${DateFormat('HH:mm').format(date)}'),
