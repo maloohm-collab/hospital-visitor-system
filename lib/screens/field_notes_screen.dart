@@ -712,12 +712,6 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     return entries;
   }
 
-  int _previewFieldGroup(Map<String, dynamic> field) {
-    final label = (field['label'] ?? field['key'] ?? '').toString();
-    if (_isAutomaticDateField(label)) return 3;
-    return _mainFieldOrder(label) < 4 ? 1 : 2;
-  }
-
   String _reportText(Map<String,dynamic> data) {
     final date = _noteDate(data);
     return <String>[
