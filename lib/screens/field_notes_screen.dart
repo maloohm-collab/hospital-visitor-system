@@ -210,7 +210,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     searchController.dispose();
     if(t==null||!mounted)return;
     final data=t.data();
-    final fields=(data['fields'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
+    final fields=_orderedPreviewFields((data['fields'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList());
     final controllers=<String,TextEditingController>{};
     for(final f in fields){controllers[f['key']]=TextEditingController();}
     final form=GlobalKey<FormState>();
@@ -316,40 +316,33 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                           Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
                           Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                           const Divider(color:Colors.black54,height:22),
-                          ...fields.where((field){
-                            final label=(field['label']??'').toString();
-                            return label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                              label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||
-                              label.contains('منطقة السكن')||label=='السكن'||label=='المنطقة';
-                          }).map((field)=>Padding(
-                            padding:const EdgeInsets.symmetric(vertical:3),
-                            child:Text(
-                              (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
-                              style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold),
-                            ),
-                          )),
-                          if(fields.any((field){
-                            final label=(field['label']??'').toString();
-                            final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                              label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
-                              label=='السكن'||label=='المنطقة';
-                            return !main;
-                          }))...[
-                            const Divider(color:Colors.black54,height:22),
+                          if(fields.any((field)=>_previewFieldGroup(field)==0)) ...[
+                            const Text('مسؤول الطوارئ',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                            ...fields.where((field)=>_previewFieldGroup(field)==0).map((field)=>Padding(
+                              padding:const EdgeInsets.symmetric(vertical:3),
+                              child:Text((field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
+                            )),
+                            const SizedBox(height:10),
+                          ],
+                          if(fields.any((field)=>_previewFieldGroup(field)==1)) ...[
+                            const Text('المعلومات الرئيسية والبيانات',
+                              style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                            const Divider(color:Colors.black54,height:10,thickness:1.2),
+                            ...fields.where((field)=>_previewFieldGroup(field)==1).map((field)=>Padding(
+                              padding:const EdgeInsets.symmetric(vertical:3),
+                              child:Text((field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                                style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                            )),
+                          ],
+                          if(fields.any((field)=>_previewFieldGroup(field)==2)) ...[
+                            const Divider(color:Colors.black54,height:18),
                             const Text('البيانات التفصيلية',
                               style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-                            ...fields.where((field){
-                              final label=(field['label']??'').toString();
-                              final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                                label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
-                                label=='السكن'||label=='المنطقة';
-                              return !main;
-                            }).map((field)=>Padding(
+                            ...fields.where((field)=>_previewFieldGroup(field)==2).map((field)=>Padding(
                               padding:const EdgeInsets.symmetric(vertical:3),
-                              child:Text(
-                                (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
-                                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold),
-                              ),
+                              child:Text((field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
                             )),
                           ],
                           const Divider(color:Colors.black54,height:22),
@@ -586,6 +579,73 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     return key;
   }
 
+  String _normalizedFieldLabel(String label) => label
+      .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll(RegExp(r'\\s+'), '')
+      .trim();
+
+  bool _isEmergencyField(String label) {
+    final value = _normalizedFieldLabel(label);
+    return value.contains('مسؤولالطوارئ') ||
+        value.contains('مسؤولالطواريء') ||
+        value.contains('مسؤولطوارئ');
+  }
+
+  bool _isAutomaticDateField(String label) {
+    final value = _normalizedFieldLabel(label);
+    return value == 'اليوم' || value == 'التاريخ' || value == 'الوقت' ||
+        value.contains('تاريخ التقرير') || value.contains('وقت التقرير');
+  }
+
+  int _mainFieldOrder(String label) {
+    final value = _normalizedFieldLabel(label);
+    if (value.contains('الاسم') || value.startsWith('اسم') ||
+        value.contains('اسمالمصاب') || value.contains('اسمالشخص') ||
+        value.contains('اسمالمريض')) return 0;
+    if (value.contains('منطقةالسكن') || value.contains('مكانالسكن') ||
+        value == 'السكن' || value == 'المنطقة') return 1;
+    if (value == 'العمر' || value.contains('عمر')) return 2;
+    if (value.contains('عددالمرافقين') || value.contains('المرافقين')) return 3;
+    return 4;
+  }
+
+  List<MapEntry<String, dynamic>> _orderedEntries(
+    Map<String, dynamic> data, int group,
+  ) {
+    final values = (data['fieldValues'] as Map? ?? {});
+    final entries = values.entries.where((entry) {
+      final label = _fieldLabel(data, entry.key.toString());
+      if (_isAutomaticDateField(label)) return false;
+      if (group == 0) return _isEmergencyField(label);
+      if (group == 1) return !_isEmergencyField(label) && _mainFieldOrder(label) < 4;
+      return !_isEmergencyField(label) && _mainFieldOrder(label) == 4;
+    }).map((entry) => MapEntry(entry.key.toString(), entry.value)).toList();
+    if (group == 1) {
+      entries.sort((a, b) => _mainFieldOrder(_fieldLabel(data, a.key))
+          .compareTo(_mainFieldOrder(_fieldLabel(data, b.key))));
+    }
+    return entries;
+  }
+
+  int _previewFieldGroup(Map<String, dynamic> field) {
+    final label = (field['label'] ?? field['key'] ?? '').toString();
+    if (_isAutomaticDateField(label)) return 3;
+    if (_isEmergencyField(label)) return 0;
+    return _mainFieldOrder(label) < 4 ? 1 : 2;
+  }
+
+  List<Map<String, dynamic>> _orderedPreviewFields(List<Map<String, dynamic>> fields) {
+    final result = fields.where((field) => _previewFieldGroup(field) != 3).toList();
+    result.sort((a, b) {
+      final group = _previewFieldGroup(a).compareTo(_previewFieldGroup(b));
+      return group != 0 ? group :
+          (_mainFieldOrder((a['label'] ?? '').toString())
+              .compareTo(_mainFieldOrder((b['label'] ?? '').toString())));
+    });
+    return result;
+  }
+
   String _reportText(Map<String,dynamic> data) {
     final date = _noteDate(data);
     final values = (data['fieldValues'] as Map? ?? {});
@@ -598,8 +658,19 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       'التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}',
       'الوقت: ${DateFormat('HH:mm').format(date)}',
       '',
-      'المعلومات الرئيسية والبيانات:',
-      ...values.entries.map((entry) => '${_fieldLabel(data, entry.key.toString())}: ${entry.value}'),
+      if (_orderedEntries(data, 0).isNotEmpty) ...[
+        'مسؤول الطوارئ:',
+        ..._orderedEntries(data, 0).map((entry) => '${_fieldLabel(data, entry.key)}: ${entry.value}'),
+      ],
+      if (_orderedEntries(data, 1).isNotEmpty) ...[
+        'المعلومات الرئيسية والبيانات:',
+        'ــــــــــــــــــــــــــــــــــــــــ',
+        ..._orderedEntries(data, 1).map((entry) => '${_fieldLabel(data, entry.key)}: ${entry.value}'),
+      ],
+      if (_orderedEntries(data, 2).isNotEmpty) ...[
+        'البيانات التفصيلية:',
+        ..._orderedEntries(data, 2).map((entry) => '${_fieldLabel(data, entry.key)}: ${entry.value}'),
+      ],
       '',
       'تفاصيل الملاحظة:',
       (data['body'] ?? '').toString(),
@@ -653,17 +724,40 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
               pw.Text(_shapeArabic('الوقت: ${DateFormat('HH:mm').format(date)}'),
                 style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
               pw.SizedBox(height: 10),
-              if (values.isNotEmpty) ...[
-                pw.Text(_shapeArabic('المعلومات الرئيسية والبيانات'),
+              if (_orderedEntries(data, 0).isNotEmpty) ...[
+                pw.Text(_shapeArabic('مسؤول الطوارئ'),
                   style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
-                pw.SizedBox(height: 6),
-                ...values.entries.map((entry) => pw.Padding(
+                ..._orderedEntries(data, 0).map((entry) => pw.Padding(
                   padding: const pw.EdgeInsets.symmetric(vertical: 3),
-                  child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key.toString())}: ${entry.value}'),
+                  child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key)}: ${entry.value}'),
                     style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
                 )),
                 pw.SizedBox(height: 8),
+              ],
+              if (_orderedEntries(data, 1).isNotEmpty) ...[
+                pw.Text(_shapeArabic('المعلومات الرئيسية والبيانات'),
+                  style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
+                pw.SizedBox(height: 4),
+                pw.Container(height: 1, color: PdfColors.black),
+                pw.SizedBox(height: 6),
+                ..._orderedEntries(data, 1).map((entry) => pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(vertical: 3),
+                  child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key)}: ${entry.value}'),
+                    style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
+                )),
+                pw.SizedBox(height: 8),
+              ],
+              if (_orderedEntries(data, 2).isNotEmpty) ...[
+                pw.Text(_shapeArabic('البيانات التفصيلية'),
+                  style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
+                pw.SizedBox(height: 4),
                 pw.Container(height: 0.8, color: PdfColors.grey600),
+                pw.SizedBox(height: 6),
+                ..._orderedEntries(data, 2).map((entry) => pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(vertical: 3),
+                  child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key)}: ${entry.value}'),
+                    style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
+                )),
                 pw.SizedBox(height: 8),
               ],
               pw.Text(_shapeArabic('تفاصيل الملاحظة'),
