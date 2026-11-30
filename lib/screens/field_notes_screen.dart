@@ -511,7 +511,8 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
 
   Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values,List<Map<String,dynamic>> fieldDefinitions,String bodyTemplate) async {
     if(uid.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر تحديد حساب المرسل. أعد تسجيل الدخول ثم حاول مجدداً.')));return;}
-    try{\n    final users=await db.collection('users').where('status',isEqualTo:'active').get();
+    try{
+    final users=await db.collection('users').where('status',isEqualTo:'active').get();
     final eligible=users.docs.where((u)=>u.id!=uid&&['admin','supervisor'].contains(u.data()['role'])).toList();
     final supervisors=eligible.where((u)=>u.data()['role']=='supervisor').toList();
     final selected=<String>{};
