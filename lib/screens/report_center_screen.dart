@@ -318,8 +318,8 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   String _shapeArabic(String value) => ArabicReshaper.instance.reshape(value);
 
   Future<File> _pdf(Map<String, dynamic> d) async {
-    final regular = await PdfGoogleFonts.ibmPlexSansArabicRegular();
-    final bold = await PdfGoogleFonts.ibmPlexSansArabicBold();
+    final regular = await PdfGoogleFonts.iBMPlexSansArabicRegular();
+    final bold = await PdfGoogleFonts.iBMPlexSansArabicBold();
     final pdf = pw.Document();
     final ts = d['createdAt'] is Timestamp ? (d['createdAt'] as Timestamp).toDate() : DateTime.now();
     final typeLabel = switch (d['type']) {
@@ -401,10 +401,16 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 _shapeArabic(d['title'] as String? ?? 'تقرير المناوبة'),
                 textAlign: pw.TextAlign.right,
                 style: pw.TextStyle(
-                  font: bold, fontSize: 15, color: PdfColors.black,
+                  font: bold, fontSize: 17, color: PdfColors.black,
                 ),
               ),
-              pw.SizedBox(height: 16),
+              pw.SizedBox(height: 6),
+              pw.Text(
+                _shapeArabic('التاريخ: ${DateFormat('yyyy/MM/dd').format(ts)}    الوقت: ${DateFormat('HH:mm').format(ts)}'),
+                textAlign: pw.TextAlign.right,
+                style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black),
+              ),
+              pw.SizedBox(height: 14),
               pw.Container(
                 padding: const pw.EdgeInsets.all(10),
                 decoration: pw.BoxDecoration(
@@ -445,7 +451,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 style: pw.TextStyle(font: bold, fontSize: 13, lineSpacing: 5, color: PdfColors.black)),
               pw.SizedBox(height: 18),
               pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
+                style: pw.TextStyle(font: bold, fontSize: 9, color: PdfColors.grey700)),
               pw.SizedBox(height: 26),
               pw.Container(
                 padding: const pw.EdgeInsets.all(12),
