@@ -1156,7 +1156,7 @@ service cloud.firestore {
         && request.resource.data.keywords is list
         && request.resource.data.keywords.size() <= 30
         && request.resource.data.bodyTemplate is string
-        && request.resource.data.roleDescriptorEnabled is bool
+        && (!request.resource.data.keys().hasAny(['roleDescriptorEnabled']) || request.resource.data.roleDescriptorEnabled is bool)
         && request.resource.data.active == true
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time
@@ -1174,7 +1174,7 @@ service cloud.firestore {
         && request.resource.data.keywords is list
         && request.resource.data.keywords.size() <= 30
         && request.resource.data.bodyTemplate is string
-        && request.resource.data.roleDescriptorEnabled is bool
+        && (!request.resource.data.keys().hasAny(['roleDescriptorEnabled']) || request.resource.data.roleDescriptorEnabled is bool)
         && request.resource.data.active is bool
         && request.resource.data.updatedAt == request.time
         && request.resource.data.createdBy == request.auth.uid;
@@ -1237,7 +1237,7 @@ service cloud.firestore {
         ])
         && request.resource.data.keys().hasAll([
           'noteId', 'title', 'body', 'templateId', 'templateTitle', 'fieldValues', 'fieldDefinitions', 'bodyTemplate',
-          'roleDescriptorEnabled', 'senderUid', 'senderName', 'senderRole', 'recipientMode', 'recipientUids', 'recipientNames',
+          'senderUid', 'senderName', 'senderRole', 'recipientMode', 'recipientUids', 'recipientNames',
           'createdAt', 'updatedAt'
         ])
         && request.resource.data.noteId == noteId
@@ -1249,7 +1249,7 @@ service cloud.firestore {
         && request.resource.data.templateId is string
         && request.resource.data.templateTitle is string
         && request.resource.data.fieldValues is map
-        && request.resource.data.roleDescriptorEnabled is bool
+        && (!request.resource.data.keys().hasAny(['roleDescriptorEnabled']) || request.resource.data.roleDescriptorEnabled is bool)
         && request.resource.data.senderUid == request.auth.uid
         && request.resource.data.senderName is string
         && request.resource.data.senderRole == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
