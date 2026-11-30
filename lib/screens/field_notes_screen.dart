@@ -312,7 +312,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                           Text(reportTitle,textAlign:TextAlign.center,
                             style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
                           const SizedBox(height:10),
-                          Text('اليوم: '+_arabicWeekday(previewTime)),
+                          Text('اليوم: '+const ['الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت','الأحد'][previewTime.weekday-1]),
                           Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
                           Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                           const Divider(color:Colors.black54,height:22),
