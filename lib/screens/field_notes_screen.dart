@@ -976,19 +976,41 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
               textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
           const Divider(height:24,thickness:1.2,color:Colors.black),
           const SizedBox(height:14),
-          if((d['fieldValues'] as Map? ?? {}).isNotEmpty) ...[
-            const Text('المعلومات الرئيسية والبيانات',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-            const SizedBox(height:7),
-            ...((d['fieldValues'] as Map).entries.map((entry)=>Padding(
+          if(_orderedEntries(d,0).isNotEmpty) ...[
+            const Text('مسؤول الطوارئ',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+            ..._orderedEntries(d,0).map((entry)=>Padding(
+              padding:const EdgeInsets.symmetric(vertical:4),
+              child:Text(_fieldLabel(d,entry.key)+': '+entry.value.toString(),
+                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
+            )),
+            const SizedBox(height:8),
+          ],
+          if(_orderedEntries(d,1).isNotEmpty) ...[
+            const Text('المعلومات الرئيسية والبيانات',
+              style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+            const Divider(height:12,thickness:1.2,color:Colors.black),
+            ..._orderedEntries(d,1).map((entry)=>Padding(
               padding:const EdgeInsets.symmetric(vertical:5),
               child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                SizedBox(width:112,child:Text(((d['fieldDefinitions'] as List? ?? []).whereType<Map>().firstWhere((field)=>field['key']==entry.key,orElse:()=>{'label':entry.key})['label']).toString(),style:const TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.bold))),
+                SizedBox(width:112,child:Text(_fieldLabel(d,entry.key),
+                  style:const TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.bold))),
                 const Text(':  ',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold)),
-                Expanded(child:Text(entry.value.toString(),style:const TextStyle(color:Colors.black,fontSize:15,height:1.6,fontWeight:FontWeight.bold))),
+                Expanded(child:Text(entry.value.toString(),
+                  style:const TextStyle(color:Colors.black,fontSize:15,height:1.6,fontWeight:FontWeight.bold))),
               ]),
-            ))),
+            )),
           ],
-          if((d['fieldValues'] as Map? ?? {}).isNotEmpty) const Divider(height:22),
+          if(_orderedEntries(d,2).isNotEmpty) ...[
+            const Divider(height:22),
+            const Text('البيانات التفصيلية',
+              style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+            ..._orderedEntries(d,2).map((entry)=>Padding(
+              padding:const EdgeInsets.symmetric(vertical:4),
+              child:Text(_fieldLabel(d,entry.key)+': '+entry.value.toString(),
+                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
+            )),
+          ],
+          const Divider(height:22),
           const Text('تفاصيل الملاحظة',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
           const SizedBox(height:7),
           Container(width:double.infinity,padding:const EdgeInsets.all(12),
