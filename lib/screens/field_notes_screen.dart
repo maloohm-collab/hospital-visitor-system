@@ -718,20 +718,8 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     return _mainFieldOrder(label) < 4 ? 1 : 2;
   }
 
-  List<Map<String, dynamic>> _orderedPreviewFields(List<Map<String, dynamic>> fields) {
-    final result = fields.where((field) => _previewFieldGroup(field) != 3).toList();
-    result.sort((a, b) {
-      final group = _previewFieldGroup(a).compareTo(_previewFieldGroup(b));
-      return group != 0 ? group :
-          (_mainFieldOrder((a['label'] ?? '').toString())
-              .compareTo(_mainFieldOrder((b['label'] ?? '').toString())));
-    });
-    return result;
-  }
-
   String _reportText(Map<String,dynamic> data) {
     final date = _noteDate(data);
-    final values = (data['fieldValues'] as Map? ?? {});
     return <String>[
       'مستشفى الزرقاء الحكومي الجديد',
       'شركة الصخرة للخدمات والاستشارات الأمنية',
@@ -772,7 +760,6 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     final regular = await PdfGoogleFonts.iBMPlexSansArabicRegular();
     final bold = await PdfGoogleFonts.iBMPlexSansArabicBold();
     final date = _noteDate(data);
-    final values = (data['fieldValues'] as Map? ?? {});
     final pdf = pw.Document();
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
