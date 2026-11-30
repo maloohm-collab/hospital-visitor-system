@@ -864,7 +864,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           const Text('مستشفى الزرقاء الحكومي الجديد',textAlign:TextAlign.center,
             style:TextStyle(color:Colors.black,fontSize:19,fontWeight:FontWeight.bold)),
           const Text('شركة الصخرة للخدمات والاستشارات الأمنية',textAlign:TextAlign.center,
-            style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)),
+            style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
           const SizedBox(height:10),
           Text(d['title']??'تقرير ملاحظة ميدانية',textAlign:TextAlign.center,
             style:const TextStyle(color:Colors.black,fontSize:22,fontWeight:FontWeight.bold)),
@@ -872,27 +872,44 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
           if(d['createdAt'] is Timestamp)
             Text('التاريخ: '+DateFormat('yyyy/MM/dd').format((d['createdAt'] as Timestamp).toDate().toLocal())+
               '     الوقت: '+DateFormat('HH:mm').format((d['createdAt'] as Timestamp).toDate().toLocal()),
-              textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.w600)),
+              textAlign:TextAlign.center,style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
           const Divider(height:24,thickness:1.2,color:Colors.black),
           const SizedBox(height:14),
-          if((d['fieldValues'] as Map? ?? {}).isNotEmpty)
+          if((d['fieldValues'] as Map? ?? {}).isNotEmpty) ...[
+            const Text('المعلومات الرئيسية والبيانات',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+            const SizedBox(height:7),
             ...((d['fieldValues'] as Map).entries.map((entry)=>Padding(
               padding:const EdgeInsets.symmetric(vertical:5),
               child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                SizedBox(width:112,child:Text(((d['fieldDefinitions'] as List? ?? []).whereType<Map>().firstWhere((field)=>field['key']==entry.key,orElse:()=>{'label':entry.key})['label']).toString(),style:const TextStyle(color:Colors.black,fontWeight:FontWeight.w700))),
-                const Text(':  '),
-                Expanded(child:Text(entry.value.toString(),style:const TextStyle(height:1.6))),
+                SizedBox(width:112,child:Text(((d['fieldDefinitions'] as List? ?? []).whereType<Map>().firstWhere((field)=>field['key']==entry.key,orElse:()=>{'label':entry.key})['label']).toString(),style:const TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.bold))),
+                const Text(':  ',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold)),
+                Expanded(child:Text(entry.value.toString(),style:const TextStyle(color:Colors.black,fontSize:15,height:1.6,fontWeight:FontWeight.bold))),
               ]),
             ))),
+          ],
           if((d['fieldValues'] as Map? ?? {}).isNotEmpty) const Divider(height:22),
-          const Text('تفاصيل الملاحظة',style:TextStyle(fontSize:15,fontWeight:FontWeight.w900)),
+          const Text('تفاصيل الملاحظة',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
           const SizedBox(height:7),
           Container(width:double.infinity,padding:const EdgeInsets.all(12),
             decoration:BoxDecoration(color:Colors.grey.shade100,borderRadius:BorderRadius.circular(10)),
-            child:Text(d['body']??'',style:const TextStyle(fontSize:16,height:1.9))),
+            child:Text(d['body']??'',style:const TextStyle(color:Colors.black,fontSize:16,height:1.9,fontWeight:FontWeight.bold))),
           const Divider(height:26),
-          Text('المرسل: '+(d['senderName']??'')),
-          Text('المستلمون: '+((d['recipientNames'] as List? ?? []).join('، '))),
+          Container(
+            width:double.infinity,
+            padding:const EdgeInsets.all(12),
+            decoration:BoxDecoration(
+              color:Colors.white,
+              borderRadius:BorderRadius.circular(10),
+              border:Border.all(color:Colors.black54,width:1),
+            ),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Text('المرسل: '+(d['senderName']??''),
+                style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+              const SizedBox(height:6),
+              Text('المستلمون: '+((d['recipientNames'] as List? ?? []).join('، ')),
+                style:const TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.bold)),
+            ]),
+          ),
           
         ]))),
         MessageReactions(
