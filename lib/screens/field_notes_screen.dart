@@ -582,7 +582,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   String _normalizedFieldLabel(String label) => label
       .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
       .replaceAll('ى', 'ي')
-      .replaceAll(RegExp(r'\\s+'), '')
+      .replaceAll(RegExp(r'\s+'), '')
       .trim();
 
   bool _isEmergencyField(String label) {
