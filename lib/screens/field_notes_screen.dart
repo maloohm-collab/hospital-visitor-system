@@ -215,12 +215,14 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     ));
     if(yes!=true||!mounted)return;
     try{
-      final batch=db.batch();
-      for(final noteId in targets){
-        batch.update(db.collection('field_notes').doc(noteId),
-          {'hiddenFor':FieldValue.arrayUnion([uid])});
+      for(var start=0;start<targets.length;start+=450){
+        final batch=db.batch();
+        for(final noteId in targets.skip(start).take(450)){
+          batch.update(db.collection('field_notes').doc(noteId),
+            {'hiddenFor':FieldValue.arrayUnion([uid])});
+        }
+        await batch.commit();
       }
-      await batch.commit();
       if(!mounted)return;
       setState((){selectedNoteIds.clear();selectionMode=false;});
       ScaffoldMessenger.of(context).showSnackBar(
@@ -527,7 +529,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
             if(v==true) selected.add(allSupervisors);
           })),
         const Divider(),
-        Expanded(child:ListView(children:eligible.map((u)=>CheckboxListTile(value:selected.contains(u.id),
+        Expanded(child:ListView(children:eligible.map((u)=>CheckboxListTile(enabled:selected.contains(u.id)||selected.contains(allSupervisors)||selected.length<5,value:selected.contains(u.id),
           title:Text(u.data()['displayName']??'مستخدم'),subtitle:Text(u.data()['role']=='admin'?'مدير الموقع':'مشرف'),
           onChanged:(v)=>refresh((){
             if(v==true){
