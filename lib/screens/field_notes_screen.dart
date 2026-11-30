@@ -374,7 +374,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                   const SizedBox(width:10),
                   Expanded(child:FilledButton(
                     onPressed:()=>Navigator.pop(dialogContext,true),
-                    child:const Text('تأكيد ومتابعة'))),
+                    child:const Text('اعتماد ومتابعة'))),
                 ]),
               ),
             ]),
@@ -415,10 +415,10 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       reportBody=composeBody(reportValues);
     }
     if(!mounted)return;
-    await sendNote(reportTitle,reportBody,t.id,data['title']??'',reportValues,fields,data['bodyTemplate']??'');
+    await sendNote(reportTitle,reportBody,t.id,data['title']??'',reportValues,fields,data['bodyTemplate']??'',previewTime);
   }
 
-  Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values,List<Map<String,dynamic>> fieldDefinitions,String bodyTemplate) async {
+  Future<void> sendNote(String title,String body,String templateId,String templateTitle,Map<String,String> values,List<Map<String,dynamic>> fieldDefinitions,String bodyTemplate,DateTime createdAt) async {
     final users=await db.collection('users').where('status',isEqualTo:'active').get();
     final eligible=users.docs.where((u)=>u.id!=uid&&['admin','supervisor'].contains(u.data()['role'])).toList();
     final supervisors=eligible.where((u)=>u.data()['role']=='supervisor').toList();
@@ -456,7 +456,7 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       'senderUid':uid,'senderName':profile.data()?['displayName']??'مستخدم',
       'senderRole':widget.userRole,'recipientMode':broadcast?'all_supervisors':'selected',
       'recipientUids':ids,'recipientNames':names,
-      'createdAt':FieldValue.serverTimestamp(),'updatedAt':FieldValue.serverTimestamp()});
+      'createdAt':Timestamp.fromDate(createdAt),'updatedAt':FieldValue.serverTimestamp()});
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال الملاحظة.')));
   }
 }
@@ -645,23 +645,23 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
               pw.Text(_shapeArabic('التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}'),
                 style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
               pw.Text(_shapeArabic('الوقت: ${DateFormat('HH:mm').format(date)}'),
-                style: pw.TextStyle(font: bold, fontSize: 11)),
+                style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
               pw.SizedBox(height: 10),
               if (values.isNotEmpty) ...[
                 pw.Text(_shapeArabic('المعلومات الرئيسية والبيانات'),
-                  style: pw.TextStyle(font: bold, fontSize: 13)),
+                  style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
                 pw.SizedBox(height: 6),
                 ...values.entries.map((entry) => pw.Padding(
                   padding: const pw.EdgeInsets.symmetric(vertical: 3),
                   child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key.toString())}: ${entry.value}'),
-                    style: pw.TextStyle(font: bold, fontSize: 11)),
+                    style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
                 )),
                 pw.SizedBox(height: 8),
                 pw.Container(height: 0.8, color: PdfColors.grey600),
                 pw.SizedBox(height: 8),
               ],
               pw.Text(_shapeArabic('تفاصيل الملاحظة'),
-                style: pw.TextStyle(font: bold, fontSize: 13)),
+                style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
               pw.SizedBox(height: 6),
               pw.Text(_shapeArabic((data['body'] ?? '').toString()),
                 style: pw.TextStyle(font: bold, fontSize: 13, lineSpacing: 5, color: PdfColors.black)),
