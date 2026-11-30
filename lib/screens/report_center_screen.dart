@@ -126,55 +126,26 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               refresh(() => busy = true);
               try {
                 final ref = doc?.reference ?? FirebaseFirestore.instance.collection('duty_reports').doc();
-                final profileSnapshot = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
-                final profileData = profileSnapshot.data() ?? <String, dynamic>{};
-                final profileName = (profileData['displayName'] as String? ?? user!.displayName ?? '').trim();
-                final profilePhone = (profileData['phone'] as String? ?? '').trim();
-                final createdAt = old['createdAt'] is Timestamp
-                    ? (old['createdAt'] as Timestamp).toDate()
-                    : DateTime.now();
-                final draft = <String, dynamic>{
-                  ...old,
-                  'reportId': ref.id,
-                  'type': type,
-                  'title': title.text.trim(),
-                  'body': body.text.trim(),
-                  'employeeName': employee.text.trim(),
-                  'priority': priority,
-                  'destination': doc == null
-                      ? (widget.userRole == 'security_officer' ? 'supervisor' : destination)
-                      : (old['destination'] ?? destination),
-                  'status': doc == null
-                      ? (widget.userRole == 'security_officer' ? 'submitted' : (destination == 'admin' ? 'forwarded' : 'saved'))
-                      : (old['status'] ?? 'saved'),
-                  'createdBy': old['createdBy'] ?? user!.uid,
-                  'createdByEmail': old['createdByEmail'] ?? user!.email ?? '',
-                  'createdByName': (old['createdByName'] as String? ?? '').trim().isNotEmpty
-                      ? old['createdByName']
-                      : (profileName.isEmpty ? 'غير مسجل' : profileName),
-                  'createdByPhone': (old['createdByPhone'] as String? ?? '').trim().isNotEmpty
-                      ? old['createdByPhone']
-                      : profilePhone,
-                  'createdByRole': old['createdByRole'] ?? widget.userRole,
-                  'createdAt': Timestamp.fromDate(createdAt),
-                };
-                final previewFile = await _pdf(draft);
-                final approved = await _showPdfDialog(previewFile, confirm: true);
-                if (!approved) {
-                  refresh(() => busy = false);
-                  return;
-                }
                 final now = FieldValue.serverTimestamp();
                 if (doc == null) {
-                  await ref.set({...draft, 'createdAt': now, 'updatedAt': now});
-                } else {
-                  await ref.update({
-                    'title': title.text.trim(),
-                    'body': body.text.trim(),
-                    'employeeName': employee.text.trim(),
-                    'priority': priority,
-                    'updatedAt': now,
+                  final profileSnapshot = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
+                  final profileData = profileSnapshot.data() ?? <String, dynamic>{};
+                  final profileName = (profileData['displayName'] as String? ?? user!.displayName ?? '').trim();
+                  final profilePhone = (profileData['phone'] as String? ?? '').trim();
+                  await ref.set({
+                    'reportId': ref.id, 'type': type, 'title': title.text.trim(),
+                    'body': body.text.trim(), 'employeeName': employee.text.trim(),
+                    'priority': priority, 'destination': widget.userRole == 'security_officer' ? 'supervisor' : destination,
+                    'status': widget.userRole == 'security_officer' ? 'submitted' : (destination == 'admin' ? 'forwarded' : 'saved'),
+                    'createdBy': user!.uid, 'createdByEmail': user!.email ?? '',
+                    'createdByName': profileName.isEmpty ? 'غير مسجل' : profileName,
+                    'createdByPhone': profilePhone,
+                    'createdByRole': widget.userRole, 'createdAt': now, 'updatedAt': now,
                   });
+                } else {
+                  await ref.update({'title': title.text.trim(), 'body': body.text.trim(),
+                    'employeeName': employee.text.trim(), 'priority': priority,
+                    'updatedAt': now});
                 }
                 if (ctx.mounted) Navigator.pop(sheet);
                 _message(doc == null ? 'تم حفظ التقرير' : 'تم تحديث التقرير');
@@ -318,8 +289,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   String _shapeArabic(String value) => ArabicReshaper.instance.reshape(value);
 
   Future<File> _pdf(Map<String, dynamic> d) async {
-    final regular = await PdfGoogleFonts.iBMPlexSansArabicRegular();
-    final bold = await PdfGoogleFonts.iBMPlexSansArabicBold();
+    final regular = await PdfGoogleFonts.cairoRegular(), bold = await PdfGoogleFonts.cairoBold();
     final pdf = pw.Document();
     final ts = d['createdAt'] is Timestamp ? (d['createdAt'] as Timestamp).toDate() : DateTime.now();
     final typeLabel = switch (d['type']) {
@@ -389,7 +359,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     _shapeArabic('الصخرة للخدمات والاستشارات الأمنية — Rock'),
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
-                      font: bold, fontSize: 11, color: PdfColors.black,
+                      font: bold, fontSize: 11, color: PdfColors.grey700,
                     ),
                   ),
                 ],
@@ -401,16 +371,10 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 _shapeArabic(d['title'] as String? ?? 'تقرير المناوبة'),
                 textAlign: pw.TextAlign.right,
                 style: pw.TextStyle(
-                  font: bold, fontSize: 17, color: PdfColors.black,
+                  font: bold, fontSize: 15, color: PdfColors.black,
                 ),
               ),
-              pw.SizedBox(height: 6),
-              pw.Text(
-                _shapeArabic('التاريخ: ${DateFormat('yyyy/MM/dd').format(ts)}    الوقت: ${DateFormat('HH:mm').format(ts)}'),
-                textAlign: pw.TextAlign.right,
-                style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black),
-              ),
-              pw.SizedBox(height: 14),
+              pw.SizedBox(height: 16),
               pw.Container(
                 padding: const pw.EdgeInsets.all(10),
                 decoration: pw.BoxDecoration(
@@ -421,16 +385,19 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
                     pw.Text(_shapeArabic('نوع التقرير: $typeLabel'),
-                      style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('الأولوية: $priorityLabel'),
-                      style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('المرسل: $senderName — $senderRole'),
-                      style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
+                    pw.Text(_shapeArabic('التاريخ والوقت: ${DateFormat('yyyy/MM/dd  HH:mm').format(ts)}'),
+                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
+                    pw.SizedBox(height: 5),
+                    pw.Text(_shapeArabic('كاتب التقرير: $senderName — $senderRole'),
+                      style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone'] ?? 'غير مسجل'}'),
-                      style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.black)),
                     if ((d['employeeName'] as String? ?? '').trim().isNotEmpty) ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني بالتقرير: ${d['employeeName']}'),
@@ -438,7 +405,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     ] else ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني: لم يُحدد في التقرير'),
-                        style: pw.TextStyle(font: bold, fontSize: 10, color: PdfColors.black)),
+                        style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.grey700)),
                     ],
                   ],
                 ),
@@ -448,10 +415,10 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
               pw.SizedBox(height: 7),
               pw.Text(_shapeArabic(d['body'] as String? ?? ''),
-                style: pw.TextStyle(font: bold, fontSize: 13, lineSpacing: 5, color: PdfColors.black)),
+                style: pw.TextStyle(font: regular, fontSize: 12, lineSpacing: 4, color: PdfColors.black)),
               pw.SizedBox(height: 18),
               pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                style: pw.TextStyle(font: bold, fontSize: 9, color: PdfColors.black)),
+                style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
               pw.SizedBox(height: 26),
               pw.Container(
                 padding: const pw.EdgeInsets.all(12),
@@ -471,7 +438,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                       style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
                     pw.SizedBox(height: 8),
                     pw.Text(_shapeArabic('أُعدّ التقرير بواسطة: $senderName ($senderRole)'),
-                      style: pw.TextStyle(font: bold, fontSize: 10, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.black)),
                     if (supervisorStamp.isNotEmpty) ...[
                       pw.SizedBox(height: 8),
                       pw.Container(
@@ -482,16 +449,16 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                         ),
                         child: pw.Text(_shapeArabic(supervisorStamp),
                           textAlign: pw.TextAlign.center,
-                          style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
+                          style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.blueGrey900)),
                       ),
                     ] else if (d['createdByRole'] == 'security_officer') ...[
                       pw.SizedBox(height: 6),
                       pw.Text(_shapeArabic('حالة التقرير: مقدم للمراجعة الإشرافية'),
-                        style: pw.TextStyle(font: bold, fontSize: 10, color: PdfColors.black)),
+                        style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.grey700)),
                     ],
                     pw.SizedBox(height: 7),
                     pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                      style: pw.TextStyle(font: bold, fontSize: 9, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
                   ],
                 ),
               ),
@@ -535,89 +502,25 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     }
   }
 
-  Future<bool> _showPdfDialog(File file, {required bool confirm}) async {
-    final screen = MediaQuery.of(context).size;
-    return await showDialog<bool>(
-          context: context,
-          barrierDismissible: !confirm,
-          builder: (dialogContext) => Dialog(
-            insetPadding: EdgeInsets.symmetric(
-              horizontal: screen.width * 0.075,
-              vertical: screen.height * 0.075,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox(
-              width: screen.width * 0.85,
-              height: screen.height * 0.85,
-              child: Column(
-                children: [
-                  AppBar(
-                    automaticallyImplyLeading: false,
-                    toolbarHeight: 48,
-                    title: const Text('معاينة التقرير'),
-                    actions: [
-                      IconButton(
-                        tooltip: 'إغلاق',
-                        onPressed: () => Navigator.pop(dialogContext, false),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  Expanded(
-                    child: PdfPreview(
-                      canChangeOrientation: false,
-                      canChangePageFormat: false,
-                      allowPrinting: true,
-                      allowSharing: true,
-                      build: (_) => file.readAsBytes(),
-                    ),
-                  ),
-                  if (confirm)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.pop(dialogContext, false),
-                              child: const Text('رجوع للتعديل'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: () => Navigator.pop(dialogContext, true),
-                              icon: const Icon(Icons.check_circle_outline),
-                              label: const Text('اعتماد وحفظ'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: () => Navigator.pop(dialogContext, false),
-                          child: const Text('إغلاق المعاينة'),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ) ??
-        false;
-  }
-
   Future<void> _previewReport(Map<String, dynamic> d) async {
     try {
       final file = await _pdf(d);
       if (!mounted) return;
-      await _showPdfDialog(file, confirm: false);
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('معاينة التقرير')),
+            body: PdfPreview(
+              canChangeOrientation: false,
+              canChangePageFormat: false,
+              allowPrinting: true,
+              allowSharing: true,
+              build: (_) => file.readAsBytes(),
+            ),
+          ),
+        ),
+      );
     } catch (_) {
       _message('تعذر فتح التقرير. حاول مجددًا.');
     }
@@ -639,7 +542,10 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         if (savedPath != null) {
           _message('تم حفظ نسخة PDF في الموقع الذي اخترته.');
         } else if (mounted) {
-          await _showPdfDialog(file, confirm: false);
+          await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('معاينة وطباعة PDF')),
+            body: PdfPreview(canChangeOrientation: false, canChangePageFormat: false,
+              allowPrinting: true, allowSharing: true, build: (_) => file.readAsBytes()))));
         }
       }
     } catch (_) { _message('تعذر إنشاء PDF. تحقق من الاتصال لتحميل خط PDF ثم حاول مجددًا.'); }
