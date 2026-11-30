@@ -261,8 +261,27 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     }
     var reportBody=composeBody(reportValues);
     final previewTime=DateTime.now();
+    final senderProfile=await db.collection('users').doc(uid).get();
+    final previewSenderName=(senderProfile.data()?['displayName']??'مستخدم').toString().trim();
+    if(!mounted)return;
     while(mounted) {
-      final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+      final screenSize=MediaQuery.of(context).size;
+      final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>Dialog(
+        insetPadding:EdgeInsets.symmetric(
+          horizontal:screenSize.width*0.075,
+          vertical:screenSize.height*0.075,
+        ),
+        clipBehavior:Clip.antiAlias,
+        child:SizedBox(width:screenSize.width*0.85,height:screenSize.height*0.85,
+          child:Column(children:[
+            Container(
+              width:double.infinity,
+              padding:const EdgeInsets.symmetric(horizontal:16,vertical:13),
+              color:const Color(0xFF082B55),
+              child:const Text('معاينة التقرير قبل الإرسال',textAlign:TextAlign.center,
+                style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
+            ),
+            Expanded(child:SingleChildScrollView(child:Container(
         title:const Text('معاينة التقرير'),
         content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Container(
           color:Colors.white,padding:const EdgeInsets.all(16),child:DefaultTextStyle(
@@ -307,11 +326,26 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                 ],
                 const Divider(color:Colors.black54,height:22),
                 Text(reportBody,style:const TextStyle(color:Colors.black,fontSize:16,height:1.8)),
+                Text('المرسل: ${previewSenderName.isEmpty?'مستخدم':previewSenderName}',
+                  style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                const Text('المستلمون: سيتم تحديدهم في الخطوة التالية',
+                  style:TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.bold)),
               ]))))),
-        actions:[
-          TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('تعديل البيانات')),
-          FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('تأكيد ومتابعة')),
-        ]));
+            ),
+            Padding(
+              padding:const EdgeInsets.fromLTRB(12,8,12,12),
+              child:Row(children:[
+                Expanded(child:OutlinedButton(
+                  onPressed:()=>Navigator.pop(dialogContext,false),
+                  child:const Text('تعديل البيانات'))),
+                const SizedBox(width:10),
+                Expanded(child:FilledButton(
+                  onPressed:()=>Navigator.pop(dialogContext,true),
+                  child:const Text('تأكيد ومتابعة'))),
+              ]),
+            ),
+          ]),
+        ));
       if(confirmed==true) break;
       if(!mounted)return;
       final editControllers=<String,TextEditingController>{
@@ -545,8 +579,8 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   }
 
   Future<File> _createPdf(Map<String,dynamic> data) async {
-    final regular = await PdfGoogleFonts.cairoRegular();
-    final bold = await PdfGoogleFonts.cairoBold();
+    final regular = await PdfGoogleFonts.iBMPlexSansArabicRegular();
+    final bold = await PdfGoogleFonts.iBMPlexSansArabicBold();
     final date = _noteDate(data);
     final values = (data['fieldValues'] as Map? ?? {});
     final pdf = pw.Document();
@@ -574,9 +608,9 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
                 style: pw.TextStyle(font: bold, fontSize: 19, color: PdfColors.black)),
               pw.SizedBox(height: 12),
               pw.Text(_shapeArabic('التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}'),
-                style: pw.TextStyle(font: regular, fontSize: 11)),
+                style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
               pw.Text(_shapeArabic('الوقت: ${DateFormat('HH:mm').format(date)}'),
-                style: pw.TextStyle(font: regular, fontSize: 11)),
+                style: pw.TextStyle(font: bold, fontSize: 11)),
               pw.SizedBox(height: 10),
               if (values.isNotEmpty) ...[
                 pw.Text(_shapeArabic('المعلومات الرئيسية والبيانات'),
@@ -585,7 +619,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
                 ...values.entries.map((entry) => pw.Padding(
                   padding: const pw.EdgeInsets.symmetric(vertical: 3),
                   child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key.toString())}: ${entry.value}'),
-                    style: pw.TextStyle(font: regular, fontSize: 11)),
+                    style: pw.TextStyle(font: bold, fontSize: 11)),
                 )),
                 pw.SizedBox(height: 8),
                 pw.Container(height: 0.8, color: PdfColors.grey600),
@@ -595,14 +629,27 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
                 style: pw.TextStyle(font: bold, fontSize: 13)),
               pw.SizedBox(height: 6),
               pw.Text(_shapeArabic((data['body'] ?? '').toString()),
-                style: pw.TextStyle(font: regular, fontSize: 12, lineSpacing: 4)),
+                style: pw.TextStyle(font: bold, fontSize: 13, lineSpacing: 5, color: PdfColors.black)),
               pw.SizedBox(height: 14),
               pw.Container(height: 0.8, color: PdfColors.grey600),
               pw.SizedBox(height: 8),
-              pw.Text(_shapeArabic('المرسل: ${data['senderName'] ?? ''}'),
-                style: pw.TextStyle(font: regular, fontSize: 10)),
-              pw.Text(_shapeArabic('المستلمون: ${(data['recipientNames'] as List? ?? []).join('، ')}'),
-                style: pw.TextStyle(font: regular, fontSize: 10)),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(color: PdfColors.black, width: 1.1),
+                  borderRadius: pw.BorderRadius.circular(6),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [
+                    pw.Text(_shapeArabic('المرسل: ${data['senderName'] ?? ''}'),
+                      style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
+                    pw.SizedBox(height: 6),
+                    pw.Text(_shapeArabic('المستلمون: ${(data['recipientNames'] as List? ?? []).join('، ')}'),
+                      style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
