@@ -266,86 +266,121 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     if(!mounted)return;
     while(mounted) {
       final screenSize=MediaQuery.of(context).size;
-      final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>Dialog(
-        insetPadding:EdgeInsets.symmetric(
-          horizontal:screenSize.width*0.075,
-          vertical:screenSize.height*0.075,
+      final confirmed=await showDialog<bool>(
+        context:context,
+        builder:(dialogContext)=>Dialog(
+          insetPadding:EdgeInsets.symmetric(
+            horizontal:screenSize.width*0.075,
+            vertical:screenSize.height*0.075,
+          ),
+          clipBehavior:Clip.antiAlias,
+          child:SizedBox(
+            width:screenSize.width*0.85,
+            height:screenSize.height*0.85,
+            child:Column(children:[
+              Container(
+                width:double.infinity,
+                padding:const EdgeInsets.symmetric(horizontal:16,vertical:13),
+                color:const Color(0xFF082B55),
+                child:const Text('معاينة التقرير قبل الإرسال',
+                  textAlign:TextAlign.center,
+                  style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
+              ),
+              Expanded(
+                child:SingleChildScrollView(
+                  child:Container(
+                    color:Colors.white,
+                    padding:const EdgeInsets.all(16),
+                    child:DefaultTextStyle(
+                      style:const TextStyle(
+                        color:Colors.black,
+                        fontFamily:'IBM Plex Sans Arabic',
+                        fontSize:15,
+                        height:1.65,
+                        fontWeight:FontWeight.bold,
+                      ),
+                      child:Column(
+                        crossAxisAlignment:CrossAxisAlignment.stretch,
+                        children:[
+                          const Text('مستشفى الزرقاء الحكومي الجديد',
+                            textAlign:TextAlign.center,
+                            style:TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.bold)),
+                          const Text('شركة الصخرة للخدمات والاستشارات الأمنية',
+                            textAlign:TextAlign.center,
+                            style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                          const SizedBox(height:12),
+                          Text(reportTitle,textAlign:TextAlign.center,
+                            style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
+                          const SizedBox(height:10),
+                          Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
+                          Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
+                          const Divider(color:Colors.black54,height:22),
+                          ...fields.where((field){
+                            final label=(field['label']??'').toString();
+                            return label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
+                              label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||
+                              label.contains('منطقة السكن')||label=='السكن'||label=='المنطقة';
+                          }).map((field)=>Padding(
+                            padding:const EdgeInsets.symmetric(vertical:3),
+                            child:Text(
+                              (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                              style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold),
+                            ),
+                          )),
+                          if(fields.any((field){
+                            final label=(field['label']??'').toString();
+                            final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
+                              label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
+                              label=='السكن'||label=='المنطقة';
+                            return !main;
+                          }))...[
+                            const Divider(color:Colors.black54,height:22),
+                            const Text('البيانات التفصيلية',
+                              style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                            ...fields.where((field){
+                              final label=(field['label']??'').toString();
+                              final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
+                                label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
+                                label=='السكن'||label=='المنطقة';
+                              return !main;
+                            }).map((field)=>Padding(
+                              padding:const EdgeInsets.symmetric(vertical:3),
+                              child:Text(
+                                (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold),
+                              ),
+                            )),
+                          ],
+                          const Divider(color:Colors.black54,height:22),
+                          Text(reportBody,
+                            style:const TextStyle(color:Colors.black,fontSize:16,height:1.8,fontWeight:FontWeight.bold)),
+                          const SizedBox(height:12),
+                          Text('المرسل: ${previewSenderName.isEmpty?'مستخدم':previewSenderName}',
+                            style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
+                          const Text('المستلمون: سيتم تحديدهم في الخطوة التالية',
+                            style:TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding:const EdgeInsets.fromLTRB(12,8,12,12),
+                child:Row(children:[
+                  Expanded(child:OutlinedButton(
+                    onPressed:()=>Navigator.pop(dialogContext,false),
+                    child:const Text('تعديل البيانات'))),
+                  const SizedBox(width:10),
+                  Expanded(child:FilledButton(
+                    onPressed:()=>Navigator.pop(dialogContext,true),
+                    child:const Text('تأكيد ومتابعة'))),
+                ]),
+              ),
+            ]),
+          ),
         ),
-        clipBehavior:Clip.antiAlias,
-        child:SizedBox(width:screenSize.width*0.85,height:screenSize.height*0.85,
-          child:Column(children:[
-            Container(
-              width:double.infinity,
-              padding:const EdgeInsets.symmetric(horizontal:16,vertical:13),
-              color:const Color(0xFF082B55),
-              child:const Text('معاينة التقرير قبل الإرسال',textAlign:TextAlign.center,
-                style:TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.bold)),
-            ),
-            Expanded(child:SingleChildScrollView(child:Container(
-        title:const Text('معاينة التقرير'),
-        content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Container(
-          color:Colors.white,padding:const EdgeInsets.all(16),child:DefaultTextStyle(
-            style:const TextStyle(color:Colors.black,fontSize:15,height:1.65),child:Column(
-              crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                const Text('مستشفى الزرقاء الحكومي الجديد',textAlign:TextAlign.center,
-                  style:TextStyle(color:Colors.black,fontSize:18,fontWeight:FontWeight.bold)),
-                const Text('شركة الصخرة للخدمات والاستشارات الأمنية',textAlign:TextAlign.center,
-                  style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)),
-                const SizedBox(height:12),
-                Text(reportTitle,textAlign:TextAlign.center,
-                  style:const TextStyle(color:Colors.black,fontSize:20,fontWeight:FontWeight.bold)),
-                const SizedBox(height:10),
-                Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
-                Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
-                const Divider(color:Colors.black54,height:22),
-                ...fields.where((field){final label=(field['label']??'').toString();
-                  return label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                    label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||
-                    label.contains('منطقة السكن')||label=='السكن'||label=='المنطقة';
-                }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
-                  (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
-                  style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.w600)))),
-                if(fields.any((field){
-                  final label=(field['label']??'').toString();
-                  final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                    label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
-                    label=='السكن'||label=='المنطقة';
-                  return !main;
-                }))...[
-                  const Divider(color:Colors.black54,height:22),
-                  const Text('البيانات التفصيلية',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-                  ...fields.where((field){
-                    final label=(field['label']??'').toString();
-                    final main=label.contains('اسم المصاب')||label.contains('اسم الشخص')||label.contains('اسم المريض')||
-                      label=='الاسم'||label.startsWith('الاسم')||label=='العمر'||label.contains('مكان السكن')||label.contains('منطقة السكن')||
-                      label=='السكن'||label=='المنطقة';
-                    return !main;
-                  }).map((field)=>Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(
-                    (field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
-                    style:const TextStyle(color:Colors.black,fontSize:15)))),
-                ],
-                const Divider(color:Colors.black54,height:22),
-                Text(reportBody,style:const TextStyle(color:Colors.black,fontSize:16,height:1.8)),
-                Text('المرسل: ${previewSenderName.isEmpty?'مستخدم':previewSenderName}',
-                  style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-                const Text('المستلمون: سيتم تحديدهم في الخطوة التالية',
-                  style:TextStyle(color:Colors.black,fontSize:14,fontWeight:FontWeight.bold)),
-              ]))))),
-            ),
-            Padding(
-              padding:const EdgeInsets.fromLTRB(12,8,12,12),
-              child:Row(children:[
-                Expanded(child:OutlinedButton(
-                  onPressed:()=>Navigator.pop(dialogContext,false),
-                  child:const Text('تعديل البيانات'))),
-                const SizedBox(width:10),
-                Expanded(child:FilledButton(
-                  onPressed:()=>Navigator.pop(dialogContext,true),
-                  child:const Text('تأكيد ومتابعة'))),
-              ]),
-            ),
-          ]),
-        ));
+      );
       if(confirmed==true) break;
       if(!mounted)return;
       final editControllers=<String,TextEditingController>{
