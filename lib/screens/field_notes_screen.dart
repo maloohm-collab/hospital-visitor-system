@@ -213,11 +213,24 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     final fields=_orderedPreviewFields((data['fields'] as List? ?? []).whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList());
     final controllers=<String,TextEditingController>{};
     for(final f in fields){controllers[f['key']]=TextEditingController();}
+    final roleDescriptorEnabled=data['roleDescriptorEnabled']==true;
+    final roleLabelController=TextEditingController();
+    final roleNameController=TextEditingController();
     final form=GlobalKey<FormState>();
     final title=TextEditingController(text:data['title']??'');
     final result=await showDialog<Map<String,String>>(context:context,builder:(c)=>AlertDialog(
       title:Text(data['title']??'تفاصيل الملاحظة'),
       content:SizedBox(width:double.maxFinite,child:Form(key:form,child:SingleChildScrollView(child:Column(children:[
+        if(roleDescriptorEnabled) ...[
+          TextFormField(controller:roleLabelController,
+            decoration:const InputDecoration(labelText:'المسمى أو وصف الموقع',hintText:'مثال: موظف أمن قسم الجراحة العامة / نساء'),
+            validator:(v)=>(v==null||v.trim().isEmpty)?'يرجى كتابة المسمى أو وصف الموقع':null),
+          const SizedBox(height:9),
+          TextFormField(controller:roleNameController,
+            decoration:const InputDecoration(labelText:'اسم الشخص',hintText:'مثال: مدحت الخوالدة'),
+            validator:(v)=>(v==null||v.trim().isEmpty)?'يرجى كتابة اسم الشخص':null),
+          const SizedBox(height:9),
+        ],
         ...fields.map((f)=>Padding(padding:const EdgeInsets.only(bottom:9),child:TextFormField(
           controller:controllers[f['key']],minLines:f['multiline']==true?2:1,maxLines:f['multiline']==true?4:1,
           decoration:InputDecoration(labelText:f['label']??'البيان',
@@ -233,9 +246,14 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
         ])
       ])))),
       actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>form.currentState?.validate()==true?Navigator.pop(c,{for(final e in controllers.entries)e.key:e.value.text.trim()}):null,child:const Text('متابعة'))]));
+        FilledButton(onPressed:()=>form.currentState?.validate()==true?Navigator.pop(c,{
+          for(final e in controllers.entries)e.key:e.value.text.trim(),
+          if(roleDescriptorEnabled)_roleLabelKey:roleLabelController.text.trim(),
+          if(roleDescriptorEnabled)_roleNameKey:roleNameController.text.trim(),
+        }):null,child:const Text('متابعة'))]));
     final finalTitle=title.text.trim();
-    for(final c in controllers.values){c.dispose();} title.dispose();
+    for(final c in controllers.values){c.dispose();}
+    roleLabelController.dispose();roleNameController.dispose();title.dispose();
     if(result==null||!mounted)return;
     var body=data['bodyTemplate'] as String? ?? '';
     for(final f in fields){final k=f['key'] as String;final label=(f['label']??k).toString();
@@ -316,13 +334,9 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                           Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
                           Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                           const Divider(color:Colors.black54,height:22),
-                          if(fields.any((field)=>_previewFieldGroup(field)==0)) ...[
-                            const Text('مسؤول الطوارئ',style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-                            ...fields.where((field)=>_previewFieldGroup(field)==0).map((field)=>Padding(
-                              padding:const EdgeInsets.symmetric(vertical:3),
-                              child:Text((field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
-                                style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
-                            )),
+                          if(roleDescriptorEnabled && _roleDescriptor({'fieldValues':reportValues}).isNotEmpty) ...[
+                            Text(_roleDescriptor({'fieldValues':reportValues}),
+                              style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
                             const SizedBox(height:10),
                           ],
                           if(fields.any((field)=>_previewFieldGroup(field)==1)) ...[
@@ -377,6 +391,8 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
       );
       if(confirmed==true) break;
       if(!mounted)return;
+      final editRoleLabel=TextEditingController(text:reportValues[_roleLabelKey]??'');
+      final editRoleName=TextEditingController(text:reportValues[_roleNameKey]??'');
       final editControllers=<String,TextEditingController>{
         for(final field in fields)
           field['key'] as String:TextEditingController(text:reportValues[field['key']]??'')
@@ -386,6 +402,10 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
         title:const Text('تعديل بيانات التقرير'),
         content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
           TextField(controller:editTitle,decoration:const InputDecoration(labelText:'عنوان التقرير')),
+          if(roleDescriptorEnabled) ...[
+            TextField(controller:editRoleLabel,decoration:const InputDecoration(labelText:'المسمى أو وصف الموقع')),
+            TextField(controller:editRoleName,decoration:const InputDecoration(labelText:'اسم الشخص')),
+          ],
           ...fields.map((field)=>Padding(padding:const EdgeInsets.only(top:10),child:TextField(
             controller:editControllers[field['key']],minLines:field['multiline']==true?2:1,
             maxLines:field['multiline']==true?4:1,
@@ -397,10 +417,13 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
           TextButton(onPressed:()=>Navigator.pop(editContext),child:const Text('إلغاء')),
           FilledButton(onPressed:()=>Navigator.pop(editContext,{
             '__title__':editTitle.text.trim(),
+            if(roleDescriptorEnabled)_roleLabelKey:editRoleLabel.text.trim(),
+            if(roleDescriptorEnabled)_roleNameKey:editRoleName.text.trim(),
             for(final entry in editControllers.entries)entry.key:entry.value.text.trim()
           }),child:const Text('حفظ التعديلات')),
         ]));
       for(final controller in editControllers.values){controller.dispose();}
+      editRoleLabel.dispose();editRoleName.dispose();
       editTitle.dispose();
       if(edited==null)return;
       reportTitle=edited['__title__']??reportTitle;
@@ -484,17 +507,26 @@ class FieldTemplateManager extends StatelessWidget {
       examples=TextEditingController(text:((d['fields'] as List? ?? []).whereType<Map>().map((e)=>e['example']??'').join('، '))),
       keywords=TextEditingController(text:((d['keywords'] as List? ?? []).join('، '))),
       body=TextEditingController(text:d['bodyTemplate']??'');
-    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(old==null?'نموذج جديد':'تعديل النموذج'),
+    var roleDescriptorEnabled=d['roleDescriptorEnabled']==true;
+    final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:Text(old==null?'نموذج جديد':'تعديل النموذج'),
       content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
         TextField(controller:title,decoration:const InputDecoration(labelText:'اسم النموذج')),
         TextField(controller:desc,decoration:const InputDecoration(labelText:'وصف مختصر')),
+        CheckboxListTile(
+          value:roleDescriptorEnabled,
+          contentPadding:EdgeInsets.zero,
+          controlAffinity:ListTileControlAffinity.leading,
+          title:const Text('يتطلب تحديد مسمى حر واسم شخص'),
+          subtitle:const Text('مثال: موظف أمن قسم الجراحة العامة / نساء: مدحت الخوالدة'),
+          onChanged:(value)=>refresh(()=>roleDescriptorEnabled=value==true),
+        ),
         TextField(controller:labels,decoration:const InputDecoration(labelText:'أسماء الحقول الأساسية',helperText:'اكتب أسماء الحقول مفصولة بعلامة ، مثال: اسم المصاب، العمر، منطقة السكن، الموقع، عدد المرافقين')),
         TextField(controller:instructions,decoration:const InputDecoration(labelText:'تعليمات كل حقل بالترتيب',helperText:'اكتب تعليمات مفصولة بعلامة ، وبنفس ترتيب الحقول')),
         TextField(controller:examples,decoration:const InputDecoration(labelText:'أمثلة لكل حقل بالترتيب',helperText:'اكتب أمثلة مفصولة بعلامة ، وبنفس ترتيب الحقول')),
         TextField(controller:keywords,decoration:const InputDecoration(labelText:'كلمات مفتاحية للبحث',helperText:'مثال: دهس، إصابة، طوارئ')),
         TextField(controller:body,minLines:4,maxLines:8,decoration:const InputDecoration(labelText:'الصياغة الداخلية الجاهزة',helperText:'استخدم أسماء الحقول بين قوسين مزدوجين، مثال: {{اسم المصاب}} و{{العمر}}')),
       ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),
-        FilledButton(onPressed:()=>Navigator.pop(c,title.text.trim().isNotEmpty&&labels.text.trim().isNotEmpty),child:const Text('حفظ'))]));
+        FilledButton(onPressed:()=>Navigator.pop(c,title.text.trim().isNotEmpty&&labels.text.trim().isNotEmpty),child:const Text('حفظ'))])));
     if(ok==true&&context.mounted){
       final names=labels.text.split('،').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList();
       const keys=['name','age','residence','event_location','event_time','condition','companions','details'];
@@ -507,7 +539,9 @@ class FieldTemplateManager extends StatelessWidget {
         'example':i<exampleList.length?exampleList[i]:'',
         'required':false,'multiline':names[i].contains('تفاصيل')||names[i].contains('حالة')
       });}
-      final payload={'title':title.text.trim(),'description':desc.text.trim(),'fields':fs,'keywords':keywords.text.split('،').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList(),'bodyTemplate':body.text.trim(),'active':true,'updatedAt':FieldValue.serverTimestamp(),
+      final payload={'title':title.text.trim(),'description':desc.text.trim(),'fields':fs,
+        'roleDescriptorEnabled':roleDescriptorEnabled,
+        'keywords':keywords.text.split('،').map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList(),'bodyTemplate':body.text.trim(),'active':true,'updatedAt':FieldValue.serverTimestamp(),
         if(old==null)'createdAt':FieldValue.serverTimestamp(),'createdBy':FirebaseAuth.instance.currentUser?.uid};
       final col=FirebaseFirestore.instance.collection('field_note_templates');
       if(old==null){await col.add(payload);}else{await old.reference.update(payload);}
@@ -585,11 +619,15 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       .replaceAll(RegExp(r'\s+'), '')
       .trim();
 
-  bool _isEmergencyField(String label) {
-    final value = _normalizedFieldLabel(label);
-    return value.contains('مسؤولالطوارئ') ||
-        value.contains('مسؤولالطواريء') ||
-        value.contains('مسؤولطوارئ');
+  static const _roleLabelKey = '__roleLabel';
+  static const _roleNameKey = '__roleName';
+
+  String _roleDescriptor(Map<String, dynamic> data) {
+    final values = (data['fieldValues'] as Map? ?? {});
+    final label = (values[_roleLabelKey] ?? '').toString().trim();
+    final name = (values[_roleNameKey] ?? '').toString().trim();
+    if (label.isEmpty || name.isEmpty) return '';
+    return '$label: $name';
   }
 
   bool _isAutomaticDateField(String label) {
@@ -616,10 +654,11 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     final values = (data['fieldValues'] as Map? ?? {});
     final entries = values.entries.where((entry) {
       final label = _fieldLabel(data, entry.key.toString());
+      if (entry.key.toString() == _roleLabelKey || entry.key.toString() == _roleNameKey) return false;
       if (_isAutomaticDateField(label)) return false;
-      if (group == 0) return _isEmergencyField(label);
-      if (group == 1) return !_isEmergencyField(label) && _mainFieldOrder(label) < 4;
-      return !_isEmergencyField(label) && _mainFieldOrder(label) == 4;
+      if (group == 0) return false;
+      if (group == 1) return _mainFieldOrder(label) < 4;
+      return _mainFieldOrder(label) == 4;
     }).map((entry) => MapEntry(entry.key.toString(), entry.value)).toList();
     if (group == 1) {
       entries.sort((a, b) => _mainFieldOrder(_fieldLabel(data, a.key))
@@ -631,7 +670,6 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   int _previewFieldGroup(Map<String, dynamic> field) {
     final label = (field['label'] ?? field['key'] ?? '').toString();
     if (_isAutomaticDateField(label)) return 3;
-    if (_isEmergencyField(label)) return 0;
     return _mainFieldOrder(label) < 4 ? 1 : 2;
   }
 
@@ -658,10 +696,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       'التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}',
       'الوقت: ${DateFormat('HH:mm').format(date)}',
       '',
-      if (_orderedEntries(data, 0).isNotEmpty) ...[
-        'مسؤول الطوارئ:',
-        ..._orderedEntries(data, 0).map((entry) => '${_fieldLabel(data, entry.key)}: ${entry.value}'),
-      ],
+      if (_roleDescriptor(data).isNotEmpty) _roleDescriptor(data),
       if (_orderedEntries(data, 1).isNotEmpty) ...[
         'المعلومات الرئيسية والبيانات:',
         'ــــــــــــــــــــــــــــــــــــــــ',
@@ -724,14 +759,9 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
               pw.Text(_shapeArabic('الوقت: ${DateFormat('HH:mm').format(date)}'),
                 style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
               pw.SizedBox(height: 10),
-              if (_orderedEntries(data, 0).isNotEmpty) ...[
-                pw.Text(_shapeArabic('مسؤول الطوارئ'),
+              if (_roleDescriptor(data).isNotEmpty) ...[
+                pw.Text(_shapeArabic(_roleDescriptor(data)),
                   style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
-                ..._orderedEntries(data, 0).map((entry) => pw.Padding(
-                  padding: const pw.EdgeInsets.symmetric(vertical: 3),
-                  child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key)}: ${entry.value}'),
-                    style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
-                )),
                 pw.SizedBox(height: 8),
               ],
               if (_orderedEntries(data, 1).isNotEmpty) ...[
@@ -882,11 +912,18 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       for(final field in definitions)
         field['key'] as String:TextEditingController(text:values[field['key']]??'')
     };
+    final roleDescriptorEnabled=data['roleDescriptorEnabled']==true;
+    final roleLabelController=TextEditingController(text:values[_roleLabelKey]??'');
+    final roleNameController=TextEditingController(text:values[_roleNameKey]??'');
     final bodyController=TextEditingController(text:data['body']??'');
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
       title:const Text('تعديل بيانات التقرير'),
       content:SizedBox(width:double.maxFinite,child:SingleChildScrollView(child:Column(children:[
         TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان التقرير')),
+        if(roleDescriptorEnabled) ...[
+          TextField(controller:roleLabelController,decoration:const InputDecoration(labelText:'المسمى أو وصف الموقع')),
+          TextField(controller:roleNameController,decoration:const InputDecoration(labelText:'اسم الشخص')),
+        ],
         if(definitions.isNotEmpty)...definitions.map((field)=>Padding(
           padding:const EdgeInsets.only(top:10),child:TextField(
             controller:controllers[field['key']],minLines:field['multiline']==true?2:1,
@@ -905,6 +942,10 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
     if(ok==true){
       var body=bodyController.text.trim();
       final template=data['bodyTemplate'] as String? ?? '';
+      if(roleDescriptorEnabled){
+        values[_roleLabelKey]=roleLabelController.text.trim();
+        values[_roleNameKey]=roleNameController.text.trim();
+      }
       if(definitions.isNotEmpty){
         body=template;
         for(final field in definitions){
@@ -927,6 +968,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم تحديث بيانات التقرير.')));
     }
     title.dispose();bodyController.dispose();
+    roleLabelController.dispose();roleNameController.dispose();
     for(final controller in controllers.values){controller.dispose();}
   }
 
