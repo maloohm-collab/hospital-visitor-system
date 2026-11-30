@@ -595,7 +595,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   bool _isAutomaticDateField(String label) {
     final value = _normalizedFieldLabel(label);
     return value == 'اليوم' || value == 'التاريخ' || value == 'الوقت' ||
-        value.contains('تاريخ التقرير') || value.contains('وقت التقرير');
+        value.contains('تاريخالتقرير') || value.contains('وقتالقرير');
   }
 
   int _mainFieldOrder(String label) {
