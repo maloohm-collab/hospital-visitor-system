@@ -50,8 +50,10 @@ int _templateMainFieldOrder(String label) {
 
 int _templatePreviewFieldGroup(Map<String, dynamic> field) {
   final label = (field['label'] ?? field['key'] ?? '').toString();
+  // Every user-entered template field describes the case and belongs in
+  // the main information section. Automatic report dates stay in the header.
   if (_isAutomaticTemplateDateField(label)) return 3;
-  return _templateMainFieldOrder(label) < 4 ? 1 : 2;
+  return 1;
 }
 
 List<Map<String, dynamic>> _orderedPreviewTemplateFields(
@@ -410,11 +412,6 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                           Text('التاريخ: '+DateFormat('yyyy/MM/dd').format(previewTime)),
                           Text('الوقت: '+DateFormat('HH:mm').format(previewTime)),
                           const Divider(color:Colors.black54,height:22),
-                          if(roleDescriptorEnabled && _roleDescriptorFromValues(reportValues).isNotEmpty) ...[
-                            Text(_roleDescriptorFromValues(reportValues),
-                              style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-                            const SizedBox(height:10),
-                          ],
                           if(fields.any((field)=>_templatePreviewFieldGroup(field)==1)) ...[
                             const Text('المعلومات الرئيسية والبيانات',
                               style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
@@ -425,15 +422,15 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
                                 style:const TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
                             )),
                           ],
-                          if(fields.any((field)=>_templatePreviewFieldGroup(field)==2)) ...[
+                          if(_roleDescriptorFromValues(reportValues).isNotEmpty) ...[
                             const Divider(color:Colors.black54,height:18),
                             const Text('البيانات التفصيلية',
                               style:TextStyle(color:Colors.black,fontSize:16,fontWeight:FontWeight.bold)),
-                            ...fields.where((field)=>_templatePreviewFieldGroup(field)==2).map((field)=>Padding(
+                            Padding(
                               padding:const EdgeInsets.symmetric(vertical:3),
-                              child:Text((field['label']??'').toString()+': '+(reportValues[field['key']]??'غير محدد'),
+                              child:Text(_roleDescriptorFromValues(reportValues),
                                 style:const TextStyle(color:Colors.black,fontSize:15,fontWeight:FontWeight.bold)),
-                            )),
+                            ),
                           ],
                           const Divider(color:Colors.black54,height:22),
                           Text(reportBody,
@@ -735,8 +732,9 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       if (entry.key.toString() == _roleLabelKey || entry.key.toString() == _roleNameKey) return false;
       if (_isAutomaticDateField(label)) return false;
       if (group == 0) return false;
-      if (group == 1) return _mainFieldOrder(label) < 4;
-      return _mainFieldOrder(label) == 4;
+      // All remaining template values are case information. The detailed
+      // section is reserved exclusively for the assigned employee descriptor.
+      return group == 1;
     }).map((entry) => MapEntry(entry.key.toString(), entry.value)).toList();
     if (group == 1) {
       entries.sort((a, b) => _mainFieldOrder(_fieldLabel(data, a.key))
@@ -756,15 +754,14 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
       'التاريخ: ${DateFormat('yyyy/MM/dd').format(date)}',
       'الوقت: ${DateFormat('HH:mm').format(date)}',
       '',
-      if (_roleDescriptor(data).isNotEmpty) _roleDescriptor(data),
       if (_orderedEntries(data, 1).isNotEmpty) ...[
         'المعلومات الرئيسية والبيانات:',
         'ــــــــــــــــــــــــــــــــــــــــ',
         ..._orderedEntries(data, 1).map((entry) => '${_fieldLabel(data, entry.key)}: ${entry.value}'),
       ],
-      if (_orderedEntries(data, 2).isNotEmpty) ...[
+      if (_roleDescriptor(data).isNotEmpty) ...[
         'البيانات التفصيلية:',
-        ..._orderedEntries(data, 2).map((entry) => '${_fieldLabel(data, entry.key)}: ${entry.value}'),
+        _roleDescriptor(data),
       ],
       '',
       'تفاصيل الملاحظة:',
@@ -818,11 +815,6 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
               pw.Text(_shapeArabic('الوقت: ${DateFormat('HH:mm').format(date)}'),
                 style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
               pw.SizedBox(height: 10),
-              if (_roleDescriptor(data).isNotEmpty) ...[
-                pw.Text(_shapeArabic(_roleDescriptor(data)),
-                  style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
-                pw.SizedBox(height: 8),
-              ],
               if (_orderedEntries(data, 1).isNotEmpty) ...[
                 pw.Text(_shapeArabic('المعلومات الرئيسية والبيانات'),
                   style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
@@ -836,17 +828,14 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
                 )),
                 pw.SizedBox(height: 8),
               ],
-              if (_orderedEntries(data, 2).isNotEmpty) ...[
+              if (_roleDescriptor(data).isNotEmpty) ...[
                 pw.Text(_shapeArabic('البيانات التفصيلية'),
                   style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
                 pw.SizedBox(height: 4),
                 pw.Container(height: 0.8, color: PdfColors.grey600),
                 pw.SizedBox(height: 6),
-                ..._orderedEntries(data, 2).map((entry) => pw.Padding(
-                  padding: const pw.EdgeInsets.symmetric(vertical: 3),
-                  child: pw.Text(_shapeArabic('${_fieldLabel(data, entry.key)}: ${entry.value}'),
-                    style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
-                )),
+                pw.Text(_shapeArabic(_roleDescriptor(data)),
+                  style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
                 pw.SizedBox(height: 8),
               ],
               pw.Text(_shapeArabic('تفاصيل الملاحظة'),
