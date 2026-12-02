@@ -28,6 +28,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   String? recipientUid;
   bool sending = false;
   String _searchTerm = '';
+  final Set<String> _selectedNotificationIds = <String>{};
+  bool _selectionMode = false;
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _notificationsStream;
   Timer? _messageExpiryTimer;
   bool get admin => widget.userRole == 'admin';
@@ -223,18 +225,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _deleteNotification(DocumentSnapshot<Map<String, dynamic>> doc) async {
-    if (!admin || doc.data()?['recipientUid'] != uid) return;
+    if (doc.data()?['recipientUid'] != uid) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف الإشعار؟'),
-        content: const Text('سيتم حذف هذا الإشعار من صندوق الإدارة نهائياً.'),
+        title: const Text('إزالة الإشعار؟'),
+        content: const Text('سيتم إزالة هذا الإشعار من قائمتك فقط، وسيبقى ظاهراً لدى بقية المستلمين.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف'),
+            child: const Text('إزالة'),
           ),
         ],
       ),
@@ -242,41 +244,48 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (yes != true) return;
     try {
       await doc.reference.delete();
+      if (mounted) setState(() => _selectedNotificationIds.remove(doc.id));
     } on FirebaseException catch (error) {
-      message('تعذر حذف الإشعار (${error.code}).');
+      message('تعذرت إزالة الإشعار (${error.code}).');
     }
   }
 
-  Future<void> _deleteAllNotifications(
+  Future<void> _removeNotifications(
       List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) async {
-    if (!admin || docs.isEmpty) return;
+    final targets = docs.where((doc) =>
+      _selectedNotificationIds.contains(doc.id) && doc.data()['recipientUid'] == uid).toList();
+    if (targets.isEmpty) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف جميع الإشعارات؟'),
-        content: Text('سيتم حذف ${docs.length} إشعار من صندوق الإدارة نهائياً.'),
+        title: const Text('إزالة الإشعارات المحددة؟'),
+        content: Text('ستتم إزالة ${targets.length} إشعار من قائمتك فقط، ولن تتأثر قوائم بقية المستلمين.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف الجميع'),
+            child: const Text('إزالة المحدد'),
           ),
         ],
       ),
     );
     if (yes != true) return;
     try {
-      for (var start = 0; start < docs.length; start += 400) {
+      for (var start = 0; start < targets.length; start += 400) {
         final batch = FirebaseFirestore.instance.batch();
-        for (final doc in docs.skip(start).take(400)) {
+        for (final doc in targets.skip(start).take(400)) {
           batch.delete(doc.reference);
         }
         await batch.commit();
       }
-      message('تم حذف ${docs.length} إشعار.');
+      if (mounted) setState(() {
+        _selectedNotificationIds.clear();
+        _selectionMode = false;
+      });
+      message('تمت إزالة ${targets.length} إشعار من قائمتك.');
     } on FirebaseException catch (error) {
-      message('تعذر حذف الإشعارات (${error.code}).');
+      message('تعذرت إزالة الإشعارات (${error.code}).');
     }
   }
 
@@ -305,17 +314,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         });
         return Column(children: [
           Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: AppSearchField(hint: 'ابحث في عنوان الإشعار أو نصه أو المرسل...', onChanged: (v) => setState(() => _searchTerm = v))),
-          if (admin && docs.isNotEmpty)
+          if (docs.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: OutlinedButton.icon(
-                  onPressed: () => _deleteAllNotifications(docs),
-                  style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                  icon: const Icon(Icons.delete_sweep_outlined),
-                  label: const Text('حذف جميع الإشعارات'),
-                ),
+              child: Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      _selectionMode = !_selectionMode;
+                      _selectedNotificationIds.clear();
+                    }),
+                    icon: Icon(_selectionMode ? Icons.close_rounded : Icons.checklist_rounded),
+                    label: Text(_selectionMode ? 'إلغاء التحديد' : 'تحديد إشعارات'),
+                  ),
+                  const Spacer(),
+                  if (_selectionMode)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        if (_selectedNotificationIds.length == docs.length) {
+                          _selectedNotificationIds.clear();
+                        } else {
+                          _selectedNotificationIds
+                            ..clear()
+                            ..addAll(docs.map((doc) => doc.id));
+                        }
+                      }),
+                      child: Text(_selectedNotificationIds.length == docs.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'),
+                    ),
+                  if (_selectionMode)
+                    IconButton(
+                      tooltip: 'إزالة المحدد',
+                      onPressed: _selectedNotificationIds.isEmpty ? null : () => _removeNotifications(docs),
+                      icon: const Icon(Icons.delete_sweep_outlined, color: Colors.red),
+                    ),
+                ],
               ),
             ),
           if (docs.isEmpty) Expanded(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -326,14 +358,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           final created = d['createdAt'] is Timestamp ? (d['createdAt'] as Timestamp).toDate() : null;
           return Card(elevation: 0, margin: const EdgeInsets.only(bottom: 10),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: read ? const Color(0xFFDCE5ED) : teal.withOpacity(.55))),
-            child: InkWell(borderRadius: BorderRadius.circular(16), onTap: () => openNotification(doc),
+            child: InkWell(borderRadius: BorderRadius.circular(16), onTap: () => _selectionMode ? setState(() { _selectedNotificationIds.contains(doc.id) ? _selectedNotificationIds.remove(doc.id) : _selectedNotificationIds.add(doc.id); }) : openNotification(doc),
               child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [Icon(d['priority'] == 'urgent' ? Icons.priority_high_rounded : Icons.notifications_active_outlined, color: d['priority'] == 'urgent' ? Colors.red : teal),
+                Row(children: [if (_selectionMode) Checkbox(value: _selectedNotificationIds.contains(doc.id), onChanged: (v) => setState(() { if (v == true) { _selectedNotificationIds.add(doc.id); } else { _selectedNotificationIds.remove(doc.id); } })), Icon(d['priority'] == 'urgent' ? Icons.priority_high_rounded : Icons.notifications_active_outlined, color: d['priority'] == 'urgent' ? Colors.red : teal),
                   const SizedBox(width: 9), Expanded(child: Text(d['title'] as String? ?? 'ملحوظة إدارية', style: TextStyle(fontSize: 16, fontWeight: read ? FontWeight.w600 : FontWeight.w800, color: navy))),
                   if (!read) const CircleAvatar(radius: 4, backgroundColor: teal),
-                  if (admin)
-                    IconButton(
-                      tooltip: 'حذف الإشعار',
+                  IconButton(
+                      tooltip: 'إزالة الإشعار من قائمتي',
                       onPressed: () => _deleteNotification(doc),
                       icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
                     )]),
