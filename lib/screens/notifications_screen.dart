@@ -317,7 +317,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             _searchTerm = v;
             _selectedNotificationIds.clear();
           }))),
-          if (docs.isNotEmpty)
+          if (docs.isNotEmpty || _selectionMode)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Row(
@@ -331,7 +331,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     label: Text(_selectionMode ? 'إلغاء التحديد' : 'تحديد إشعارات'),
                   ),
                   const Spacer(),
-                  if (_selectionMode)
+                  if (_selectionMode && docs.isNotEmpty)
                     TextButton(
                       onPressed: () => setState(() {
                         if (_selectedNotificationIds.length == docs.length) {
@@ -344,7 +344,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       }),
                       child: Text(_selectedNotificationIds.length == docs.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'),
                     ),
-                  if (_selectionMode)
+                  if (_selectionMode && docs.isNotEmpty)
                     IconButton(
                       tooltip: 'إزالة المحدد',
                       onPressed: _selectedNotificationIds.isEmpty ? null : () => _removeNotifications(docs),
