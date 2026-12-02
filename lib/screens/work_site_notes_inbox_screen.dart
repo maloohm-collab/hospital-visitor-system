@@ -182,6 +182,14 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                             style: const TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.w800),
                             textAlign: TextAlign.center,
                           ),
+                          if (selectionMode)
+                            TextButton(
+                              onPressed: () => setState(() {
+                                selectionMode = false;
+                                selectedNoteIds.clear();
+                              }),
+                              child: const Text('إلغاء التحديد'),
+                            ),
                         ],
                       ),
                     ),
