@@ -18,56 +18,58 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
   final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
   final Set<String> deleting = <String>{};
   final Set<String> markingRead = <String>{};
+  final Set<String> selectedNoteIds = <String>{};
+  bool selectionMode = false;
   bool get isAdmin => widget.userRole == 'admin';
 
   String dateText(dynamic value) => value is Timestamp
       ? DateFormat('yyyy/MM/dd  HH:mm').format(value.toDate().toLocal())
       : 'جارٍ تسجيل الوقت...';
 
-  Future<void> deleteNote(DocumentSnapshot<Map<String, dynamic>> doc) async {
+  Future<void> hideNotes(List<DocumentSnapshot<Map<String, dynamic>>> docs) async {
+    final targets = docs.where((doc) => selectedNoteIds.contains(doc.id) ||
+      (!selectionMode && docs.length == 1)).toList();
+    if (targets.isEmpty) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف الملاحظة من الوارد؟'),
-        content: const Text('سيتم حذف الملاحظة نهائيًا من قائمة جميع مستلميها.'),
+        title: Text(targets.length == 1 ? 'إزالة الملاحظة من قائمتك؟' : 'إزالة الملاحظات المحددة؟'),
+        content: Text('ستُزال ${targets.length} ملاحظة من قائمتك فقط، وستبقى لدى بقية المستلمين.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف'),
+            child: const Text('إزالة'),
           ),
         ],
       ),
     );
     if (yes != true || !mounted) return;
-    setState(() => deleting.add(doc.id));
+    setState(() => deleting.addAll(targets.map((doc) => doc.id)));
     try {
-      final reads = await doc.reference.collection('reads').get();
-      for (var start = 0; start < reads.docs.length; start += 400) {
+      for (var start = 0; start < targets.length; start += 400) {
         final batch = FirebaseFirestore.instance.batch();
-        for (final readDoc in reads.docs.skip(start).take(400)) {
-          batch.delete(readDoc.reference);
+        for (final doc in targets.skip(start).take(400)) {
+          batch.update(doc.reference, {'hiddenFor': FieldValue.arrayUnion([uid])});
         }
         await batch.commit();
       }
-      await doc.reference.delete();
+      if (mounted) setState(() {
+        selectedNoteIds.removeAll(targets.map((doc) => doc.id));
+        selectionMode = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تمت إزالة ${targets.length} ملاحظة من قائمتك.')),
+      );
+    } on FirebaseException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم حذف الملاحظة من الوارد.')),
-        );
-      }
-    } on FirebaseException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر حذف الملاحظة (${e.code}).')),
+          SnackBar(content: Text('تعذرت إزالة الملاحظات (${error.code}).')),
         );
       }
     } finally {
-      if (mounted) setState(() => deleting.remove(doc.id));
+      if (mounted) setState(() => deleting.removeAll(targets.map((doc) => doc.id)));
     }
   }
 
@@ -100,55 +102,6 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
     }
   }
 
-  Future<void> deleteAllNotes(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) async {
-    if (!isAdmin || docs.isEmpty) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف جميع الملاحظات الواردة؟'),
-        content: Text('سيتم حذف ${docs.length} ملاحظة نهائياً من قاعدة البيانات، وبالتالي ستختفي من صناديق وارد جميع مستلميها.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف الجميع'),
-          ),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
-    try {
-      for (final doc in docs) {
-        final reads = await doc.reference.collection('reads').get();
-        for (var readStart = 0; readStart < reads.docs.length; readStart += 400) {
-          final readBatch = FirebaseFirestore.instance.batch();
-          for (final readDoc in reads.docs.skip(readStart).take(400)) {
-            readBatch.delete(readDoc.reference);
-          }
-          await readBatch.commit();
-        }
-      }
-      for (var start = 0; start < docs.length; start += 400) {
-        final batch = FirebaseFirestore.instance.batch();
-        for (final doc in docs.skip(start).take(400)) {
-          batch.delete(doc.reference);
-        }
-        await batch.commit();
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم حذف ${docs.length} ملاحظة.')),
-        );
-      }
-    } on FirebaseException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر حذف جميع الملاحظات (${error.code}).')),
-        );
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +135,9 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final docs = [...?snapshot.data?.docs]
+          final docs = [...?snapshot.data?.docs].where((doc) =>
+            !((doc.data()['hiddenFor'] as List<dynamic>? ?? const []).contains(uid)))
+            .toList()
             ..sort((a, b) {
               final aTime = a.data()['createdAt'];
               final bTime = b.data()['createdAt'];
@@ -212,10 +167,10 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
           }
           return ListView.separated(
             padding: const EdgeInsets.all(16),
-            itemCount: docs.length + (isAdmin ? 1 : 0),
+            itemCount: docs.length + 1,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
-              if (isAdmin && index == 0) {
+              if (index == 0) {
                 return Card(
                   color: const Color(0xFFFFF7F5),
                   child: Padding(
@@ -224,7 +179,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                       children: [
                         const Expanded(
                           child: Text(
-                            'تنظيف صندوق الوارد',
+                            selectionMode ? 'تم تحديد ${selectedNoteIds.length} ملاحظة' : 'إدارة قائمة الوارد',
                             style: TextStyle(color: navy, fontWeight: FontWeight.w800),
                           ),
                         ),
@@ -239,7 +194,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                   ),
                 );
               }
-              final doc = docs[index - (isAdmin ? 1 : 0)];
+              final doc = docs[index - 1];
               final data = doc.data();
               final edited = data['updatedAt'] is Timestamp;
               final isDeleting = deleting.contains(doc.id);
