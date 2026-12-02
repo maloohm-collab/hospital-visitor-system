@@ -177,7 +177,10 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: AppSearchField(
                   hint: 'ابحث بالموقع أو نص الملاحظة أو اسم المرسل...',
-                  onChanged: (value) => setState(() => searchTerm = value),
+                  onChanged: (value) => setState(() {
+                    searchTerm = value;
+                    selectedNoteIds.clear();
+                  }),
                 ),
               ),
               Expanded(
