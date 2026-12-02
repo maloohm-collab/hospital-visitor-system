@@ -313,7 +313,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           return 0;
         });
         return Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: AppSearchField(hint: 'ابحث في عنوان الإشعار أو نصه أو المرسل...', onChanged: (v) => setState(() => _searchTerm = v))),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: AppSearchField(hint: 'ابحث في عنوان الإشعار أو نصه أو المرسل...', onChanged: (v) => setState(() {
+            _searchTerm = v;
+            _selectedNotificationIds.clear();
+          }))),
           if (docs.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
