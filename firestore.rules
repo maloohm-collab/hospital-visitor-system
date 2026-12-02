@@ -1394,6 +1394,16 @@ service cloud.firestore {
     }
 
     match /work_shift_notes/{noteId} {
+      // The sender and each addressed recipient may hide this shared note
+      // from their own list without changing visibility for other participants.
+      function isParticipant() {
+        return isActiveUser()
+          && (
+            resource.data.officerUid == request.auth.uid
+            || request.auth.uid in resource.data.recipientUids
+          );
+      }
+
       function isOfficerOwner() {
         return isActiveUser()
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
