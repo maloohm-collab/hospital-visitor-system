@@ -145,29 +145,22 @@ class _WorkSiteNotesScreenState extends State<WorkSiteNotesScreen> {
   Future<void> removeNote(String id) async {
     if(busy) return;
     final yes=await showDialog<bool>(context:context,builder:(dc)=>AlertDialog(
-      title:const Text('حذف الملاحظة؟'),
-      content:const Text('سيتم حذفها من قائمة المستلمين أيضًا.'),
+      title:const Text('إزالة الملاحظة من قائمتك؟'),
+      content:const Text('ستُزال من قائمتك فقط، وستبقى لدى بقية المستلمين.'),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(dc,false),child:const Text('إلغاء')),
         FilledButton(style:FilledButton.styleFrom(backgroundColor:Colors.red),
-          onPressed:()=>Navigator.pop(dc,true),child:const Text('حذف')),
+          onPressed:()=>Navigator.pop(dc,true),child:const Text('إزالة')),
       ],
     ));
     if(yes!=true) return;
     setState(()=>busy=true);
     try {
-      final noteRef = db.collection('work_shift_notes').doc(id);
-      final reads = await noteRef.collection('reads').get();
-      for (var start = 0; start < reads.docs.length; start += 400) {
-        final batch = db.batch();
-        for (final readDoc in reads.docs.skip(start).take(400)) {
-          batch.delete(readDoc.reference);
-        }
-        await batch.commit();
-      }
-      await noteRef.delete();
-      notice('تم حذف الملاحظة.');
-    } on FirebaseException catch(e) { notice('تعذر حذف الملاحظة ('+e.code+').'); }
+      await db.collection('work_shift_notes').doc(id).update({
+        'hiddenFor':FieldValue.arrayUnion([uid]),
+      });
+      notice('تمت إزالة الملاحظة من قائمتك.');
+    } on FirebaseException catch(e) { notice('تعذرت إزالة الملاحظة ('+e.code+').'); }
     finally { if(mounted) setState(()=>busy=false); }
   }
 
@@ -177,7 +170,7 @@ class _WorkSiteNotesScreenState extends State<WorkSiteNotesScreen> {
     builder:(context,snap) {
       if(snap.hasError) return const Center(child:Text('تعذر تحميل ملاحظاتك السابقة.'));
       if(snap.connectionState==ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
-      final docs=[...snap.data!.docs]..sort((a,b) {
+      final docs=[...snap.data!.docs].where((doc) => !((doc.data()['hiddenFor'] as List<dynamic>? ?? const []).contains(uid))).toList()..sort((a,b) {
         final x=a.data()['createdAt'], y=b.data()['createdAt'];
         return x is Timestamp && y is Timestamp ? y.compareTo(x) : 0;
       });
@@ -227,7 +220,7 @@ class _WorkSiteNotesScreenState extends State<WorkSiteNotesScreen> {
                     icon:const Icon(Icons.edit_outlined,size:18),label:const Text('تعديل')),
                   TextButton.icon(onPressed:busy?null:()=>removeNote(doc.id),
                     style:TextButton.styleFrom(foregroundColor:Colors.red),
-                    icon:const Icon(Icons.delete_outline,size:18),label:const Text('حذف')),
+                    icon:const Icon(Icons.delete_outline,size:18),label:const Text('إزالة من قائمتي')),
                 ]),
               ],
             )),
