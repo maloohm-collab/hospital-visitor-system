@@ -990,7 +990,8 @@ service cloud.firestore {
         && request.resource.data.readAt == request.time
       );
 
-      allow delete: if isActiveAdmin() && resource.data.recipientUid == request.auth.uid;
+      // Every active recipient may remove only their own notification copy.
+      allow delete: if isActiveUser() && resource.data.recipientUid == request.auth.uid;
     }
 
 
