@@ -162,6 +162,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                     onChanged: (value) => setState(() {
                       searchTerm = value;
                       selectedNoteIds.clear();
+                      selectionMode = false;
                     }),
                   ),
                 ),
