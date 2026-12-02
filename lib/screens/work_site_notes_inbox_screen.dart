@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/message_reactions.dart';
 import 'package:intl/intl.dart';
+import '../widgets/app_search_field.dart';
 
 /// Inbox for work-site notes addressed to the signed-in supervisor/admin.
 class WorkSiteNotesInboxScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
   final Set<String> markingRead = <String>{};
   final Set<String> selectedNoteIds = <String>{};
   bool selectionMode = false;
+  String searchTerm = '';
 
   String dateText(dynamic value) => value is Timestamp
       ? DateFormat('yyyy/MM/dd  HH:mm').format(value.toDate().toLocal())
@@ -134,9 +136,14 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final docs = [...?snapshot.data?.docs].where((doc) =>
-            !((doc.data()['hiddenFor'] as List<dynamic>? ?? const []).contains(uid)))
-            .toList()
+          final docs = [...?snapshot.data?.docs].where((doc) {
+            final data = doc.data();
+            final hiddenFor = data['hiddenFor'] as List<dynamic>? ?? const [];
+            return !hiddenFor.contains(uid) &&
+                matchesSearchText(searchTerm, [
+                  data['locationName'], data['body'], data['officerName'],
+                ]);
+          }).toList()
             ..sort((a, b) {
               final aTime = a.data()['createdAt'];
               final bTime = b.data()['createdAt'];
@@ -164,7 +171,17 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
               ),
             );
           }
-          return ListView.separated(
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: AppSearchField(
+                  hint: 'ابحث بالموقع أو نص الملاحظة أو اسم المرسل...',
+                  onChanged: (value) => setState(() => searchTerm = value),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: docs.length + 1,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
@@ -317,6 +334,9 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                 ),
               );
             },
+                ),
+              ),
+            ],
           );
         },
       ),
