@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../widgets/app_search_field.dart';
 
 class WorkSiteNotesScreen extends StatefulWidget {
   const WorkSiteNotesScreen({super.key});
@@ -15,6 +16,7 @@ class _WorkSiteNotesScreenState extends State<WorkSiteNotesScreen> {
   final db = FirebaseFirestore.instance;
   final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
   bool busy = false;
+  String searchTerm = '';
 
   void notice(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
@@ -170,12 +172,37 @@ class _WorkSiteNotesScreenState extends State<WorkSiteNotesScreen> {
     builder:(context,snap) {
       if(snap.hasError) return const Center(child:Text('تعذر تحميل ملاحظاتك السابقة.'));
       if(snap.connectionState==ConnectionState.waiting) return const Center(child:CircularProgressIndicator());
-      final docs=[...snap.data!.docs].where((doc) => !((doc.data()['hiddenFor'] as List<dynamic>? ?? const []).contains(uid))).toList()..sort((a,b) {
+      final docs=[...snap.data!.docs].where((doc) {
+        final data = doc.data();
+        final hiddenFor = data['hiddenFor'] as List<dynamic>? ?? const [];
+        return !hiddenFor.contains(uid) && matchesSearchText(searchTerm, [
+          data['locationName'], data['body'], data['createdAt'],
+        ]);
+      }).toList()..sort((a,b) {
         final x=a.data()['createdAt'], y=b.data()['createdAt'];
         return x is Timestamp && y is Timestamp ? y.compareTo(x) : 0;
       });
-      if(docs.isEmpty) return const Center(child:Text('لا توجد ملاحظات مرسلة حتى الآن.'));
-      return ListView.separated(
+      if(docs.isEmpty) {
+        return Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: AppSearchField(
+              hint: 'ابحث بالموقع أو نص الملاحظة...',
+              onChanged: (value) => setState(() => searchTerm = value),
+            ),
+          ),
+          const Expanded(child: Center(child: Text('لا توجد ملاحظات مطابقة للبحث.'))),
+        ]);
+      }
+      return Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: AppSearchField(
+            hint: 'ابحث بالموقع أو نص الملاحظة...',
+            onChanged: (value) => setState(() => searchTerm = value),
+          ),
+        ),
+        Expanded(child: ListView.separated(
         padding:const EdgeInsets.fromLTRB(16,8,16,22), itemCount:docs.length,
         separatorBuilder:(_,__)=>const SizedBox(height:10),
         itemBuilder:(context,index) {
@@ -226,7 +253,8 @@ class _WorkSiteNotesScreenState extends State<WorkSiteNotesScreen> {
             )),
           );
         },
-      );
+        )),
+      ]);
     },
   );
 
