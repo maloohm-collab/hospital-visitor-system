@@ -153,22 +153,40 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
               return 0;
             });
           if (docs.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.sticky_note_2_outlined, size: 54, color: Color(0xFF8796A5)),
-                    SizedBox(height: 12),
-                    Text(
-                      'لا توجد ملاحظات مواقع عمل واردة.',
-                      style: TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.w800),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: AppSearchField(
+                    hint: 'ابحث بالموقع أو نص الملاحظة أو اسم المرسل...',
+                    onChanged: (value) => setState(() {
+                      searchTerm = value;
+                      selectedNoteIds.clear();
+                    }),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.sticky_note_2_outlined, size: 54, color: Color(0xFF8796A5)),
+                          const SizedBox(height: 12),
+                          Text(
+                            searchTerm.isEmpty
+                                ? 'لا توجد ملاحظات مواقع عمل واردة.'
+                                : 'لا توجد ملاحظات مطابقة للبحث.',
+                            style: const TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.w800),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           }
           return Column(
