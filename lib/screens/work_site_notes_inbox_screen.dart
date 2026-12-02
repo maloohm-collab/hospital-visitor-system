@@ -20,7 +20,6 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
   final Set<String> markingRead = <String>{};
   final Set<String> selectedNoteIds = <String>{};
   bool selectionMode = false;
-  bool get isAdmin => widget.userRole == 'admin';
 
   String dateText(dynamic value) => value is Timestamp
       ? DateFormat('yyyy/MM/dd  HH:mm').format(value.toDate().toLocal())
@@ -172,25 +171,32 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
             itemBuilder: (context, index) {
               if (index == 0) {
                 return Card(
-                  color: const Color(0xFFFFF7F5),
+                  color: const Color(0xFFF7F9FC),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            selectionMode ? 'تم تحديد ${selectedNoteIds.length} ملاحظة' : 'إدارة قائمة الوارد',
-                            style: TextStyle(color: navy, fontWeight: FontWeight.w800),
-                          ),
+                    padding: const EdgeInsets.all(10),
+                    child: Row(children: [
+                      Expanded(child: Text(
+                        selectionMode ? 'المحدد: ${selectedNoteIds.length}' : 'إدارة قائمة الوارد',
+                        style: const TextStyle(color: navy, fontWeight: FontWeight.w800),
+                      )),
+                      TextButton.icon(
+                        onPressed: () => setState(() { selectionMode = !selectionMode; selectedNoteIds.clear(); }),
+                        icon: Icon(selectionMode ? Icons.close_rounded : Icons.checklist_rounded),
+                        label: Text(selectionMode ? 'إلغاء' : 'تحديد'),
+                      ),
+                      if (selectionMode) ...[
+                        TextButton(
+                          onPressed: () => setState(() {
+                            if (selectedNoteIds.length == docs.length) { selectedNoteIds.clear(); }
+                            else { selectedNoteIds..clear()..addAll(docs.map((d) => d.id)); }
+                          }),
+                          child: Text(selectedNoteIds.length == docs.length ? 'إلغاء الكل' : 'تحديد الكل'),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: docs.isEmpty ? null : () => deleteAllNotes(docs),
-                          style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                          icon: const Icon(Icons.delete_sweep_outlined),
-                          label: const Text('حذف الكل'),
-                        ),
+                        IconButton(tooltip: 'إزالة المحدد',
+                          onPressed: selectedNoteIds.isEmpty ? null : () => hideNotes(docs),
+                          icon: const Icon(Icons.delete_sweep_outlined, color: Colors.red)),
                       ],
-                    ),
+                    ]),
                   ),
                 );
               }
@@ -294,7 +300,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: TextButton.icon(
-                          onPressed: isDeleting ? null : () => deleteNote(doc),
+                          onPressed: isDeleting ? null : () { if (selectionMode) { setState(() { if (selectedNoteIds.contains(doc.id)) { selectedNoteIds.remove(doc.id); } else { selectedNoteIds.add(doc.id); } }); } else { hideNotes([doc]); } },
                           style: TextButton.styleFrom(foregroundColor: Colors.red),
                           icon: isDeleting
                               ? const SizedBox(
@@ -303,7 +309,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : const Icon(Icons.delete_outline_rounded),
-                          label: const Text('حذف الملاحظة'),
+                          label: const Text('إزالة من قائمتي'),
                         ),
                       ),
                     ],
