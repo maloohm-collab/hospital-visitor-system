@@ -352,7 +352,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           if (docs.isEmpty) Expanded(child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.notifications_none_rounded, size: 56, color: Color(0xFF8796A5)), SizedBox(height: 12),
-            Text(_searchTerm.isEmpty ? 'لا توجد إشعارات جديدة' : 'لا توجد إشعارات مطابقة للبحث', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: navy))])))
+            Text(_searchTerm.isEmpty ? 'لا توجد إشعارات في قائمتك' : 'لا توجد إشعارات مطابقة للبحث', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: navy))])))
           else Expanded(child: ListView.builder(padding: const EdgeInsets.fromLTRB(16, 14, 16, 90), itemCount: docs.length, itemBuilder: (context, i) {
           final doc = docs[i]; final d = doc.data(); final read = d['read'] == true;
           final created = d['createdAt'] is Timestamp ? (d['createdAt'] as Timestamp).toDate() : null;
