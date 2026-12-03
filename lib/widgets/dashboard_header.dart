@@ -170,9 +170,26 @@ class DashboardHeader extends StatelessWidget {
           )
           .snapshots(),
       builder: (context, snapshot) {
-        final unread = (snapshot.data?.docs ?? [])
-            .where((doc) => doc.data()['read'] != true)
-            .length;
+        final unread = (snapshot.data?.docs ?? []).where((doc) {
+          final data = doc.data();
+          if (data['read'] == true) return false;
+
+          // يجب أن يطابق العداد الإشعارات التي تعرضها القائمة؛
+          // رسائل الملاحظات والردود والإعجابات تنتهي صلاحيتها بعد 24 ساعة.
+          final kind = (data['kind'] ?? '').toString();
+          if (kind == 'staff_message' ||
+              kind == 'staff_message_reply' ||
+              kind == 'staff_message_liked') {
+            final created = data['createdAt'];
+            if (created is! Timestamp ||
+                DateTime.now().isAfter(
+                  created.toDate().add(const Duration(hours: 24)),
+                )) {
+              return false;
+            }
+          }
+          return true;
+        }).length;
         return IconButton(
           tooltip: unread > 0 ? 'الإشعارات غير المقروءة: $unread' : 'الإشعارات',
           padding: EdgeInsets.zero,
