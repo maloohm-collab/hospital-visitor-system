@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/message_reactions.dart';
 import 'package:intl/intl.dart';
+import '../widgets/app_search_field.dart';
 
 /// Inbox for work-site notes addressed to the signed-in supervisor/admin.
 class WorkSiteNotesInboxScreen extends StatefulWidget {
@@ -18,56 +19,58 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
   final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
   final Set<String> deleting = <String>{};
   final Set<String> markingRead = <String>{};
-  bool get isAdmin => widget.userRole == 'admin';
+  final Set<String> selectedNoteIds = <String>{};
+  bool selectionMode = false;
+  String searchTerm = '';
 
   String dateText(dynamic value) => value is Timestamp
       ? DateFormat('yyyy/MM/dd  HH:mm').format(value.toDate().toLocal())
       : 'جارٍ تسجيل الوقت...';
 
-  Future<void> deleteNote(DocumentSnapshot<Map<String, dynamic>> doc) async {
+  Future<void> hideNotes(List<DocumentSnapshot<Map<String, dynamic>>> docs) async {
+    final targets = docs.where((doc) => selectedNoteIds.contains(doc.id) ||
+      (!selectionMode && docs.length == 1)).toList();
+    if (targets.isEmpty) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف الملاحظة من الوارد؟'),
-        content: const Text('سيتم حذف الملاحظة نهائيًا من قائمة جميع مستلميها.'),
+        title: Text(targets.length == 1 ? 'إزالة الملاحظة من قائمتك؟' : 'إزالة الملاحظات المحددة؟'),
+        content: Text('ستُزال ${targets.length} ملاحظة من قائمتك فقط، وستبقى لدى بقية المستلمين.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف'),
+            child: const Text('إزالة'),
           ),
         ],
       ),
     );
     if (yes != true || !mounted) return;
-    setState(() => deleting.add(doc.id));
+    setState(() => deleting.addAll(targets.map((doc) => doc.id)));
     try {
-      final reads = await doc.reference.collection('reads').get();
-      for (var start = 0; start < reads.docs.length; start += 400) {
+      for (var start = 0; start < targets.length; start += 400) {
         final batch = FirebaseFirestore.instance.batch();
-        for (final readDoc in reads.docs.skip(start).take(400)) {
-          batch.delete(readDoc.reference);
+        for (final doc in targets.skip(start).take(400)) {
+          batch.update(doc.reference, {'hiddenFor': FieldValue.arrayUnion([uid])});
         }
         await batch.commit();
       }
-      await doc.reference.delete();
+      if (mounted) setState(() {
+        selectedNoteIds.removeAll(targets.map((doc) => doc.id));
+        selectionMode = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تمت إزالة ${targets.length} ملاحظة من قائمتك.')),
+      );
+    } on FirebaseException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم حذف الملاحظة من الوارد.')),
-        );
-      }
-    } on FirebaseException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر حذف الملاحظة (${e.code}).')),
+          SnackBar(content: Text('تعذرت إزالة الملاحظات (${error.code}).')),
         );
       }
     } finally {
-      if (mounted) setState(() => deleting.remove(doc.id));
+      if (mounted) setState(() => deleting.removeAll(targets.map((doc) => doc.id)));
     }
   }
 
@@ -100,55 +103,6 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
     }
   }
 
-  Future<void> deleteAllNotes(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) async {
-    if (!isAdmin || docs.isEmpty) return;
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف جميع الملاحظات الواردة؟'),
-        content: Text('سيتم حذف ${docs.length} ملاحظة نهائياً من قاعدة البيانات، وبالتالي ستختفي من صناديق وارد جميع مستلميها.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('حذف الجميع'),
-          ),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
-    try {
-      for (final doc in docs) {
-        final reads = await doc.reference.collection('reads').get();
-        for (var readStart = 0; readStart < reads.docs.length; readStart += 400) {
-          final readBatch = FirebaseFirestore.instance.batch();
-          for (final readDoc in reads.docs.skip(readStart).take(400)) {
-            readBatch.delete(readDoc.reference);
-          }
-          await readBatch.commit();
-        }
-      }
-      for (var start = 0; start < docs.length; start += 400) {
-        final batch = FirebaseFirestore.instance.batch();
-        for (final doc in docs.skip(start).take(400)) {
-          batch.delete(doc.reference);
-        }
-        await batch.commit();
-      }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم حذف ${docs.length} ملاحظة.')),
-        );
-      }
-    } on FirebaseException catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر حذف جميع الملاحظات (${error.code}).')),
-        );
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +136,14 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          final docs = [...?snapshot.data?.docs]
+          final docs = [...?snapshot.data?.docs].where((doc) {
+            final data = doc.data();
+            final hiddenFor = data['hiddenFor'] as List<dynamic>? ?? const [];
+            return !hiddenFor.contains(uid) &&
+                matchesSearchText(searchTerm, [
+                  data['locationName'], data['body'], data['officerName'],
+                ]);
+          }).toList()
             ..sort((a, b) {
               final aTime = a.data()['createdAt'];
               final bTime = b.data()['createdAt'];
@@ -192,54 +153,101 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
               return 0;
             });
           if (docs.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.sticky_note_2_outlined, size: 54, color: Color(0xFF8796A5)),
-                    SizedBox(height: 12),
-                    Text(
-                      'لا توجد ملاحظات مواقع عمل واردة.',
-                      style: TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.w800),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: AppSearchField(
+                    hint: 'ابحث بالموقع أو نص الملاحظة أو اسم المرسل...',
+                    onChanged: (value) => setState(() {
+                      searchTerm = value;
+                      selectedNoteIds.clear();
+                      selectionMode = false;
+                    }),
+                  ),
                 ),
-              ),
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.sticky_note_2_outlined, size: 54, color: Color(0xFF8796A5)),
+                          const SizedBox(height: 12),
+                          Text(
+                            searchTerm.isEmpty
+                                ? 'لا توجد ملاحظات مواقع عمل واردة.'
+                                : 'لا توجد ملاحظات مطابقة للبحث.',
+                            style: const TextStyle(color: navy, fontSize: 16, fontWeight: FontWeight.w800),
+                            textAlign: TextAlign.center,
+                          ),
+                          if (selectionMode)
+                            TextButton(
+                              onPressed: () => setState(() {
+                                selectionMode = false;
+                                selectedNoteIds.clear();
+                              }),
+                              child: const Text('إلغاء التحديد'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             );
           }
-          return ListView.separated(
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: AppSearchField(
+                  hint: 'ابحث بالموقع أو نص الملاحظة أو اسم المرسل...',
+                  onChanged: (value) => setState(() {
+                    searchTerm = value;
+                    selectedNoteIds.clear();
+                  }),
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
             padding: const EdgeInsets.all(16),
-            itemCount: docs.length + (isAdmin ? 1 : 0),
+            itemCount: docs.length + 1,
             separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
-              if (isAdmin && index == 0) {
+              if (index == 0) {
                 return Card(
-                  color: const Color(0xFFFFF7F5),
+                  color: const Color(0xFFF7F9FC),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'تنظيف صندوق الوارد',
-                            style: TextStyle(color: navy, fontWeight: FontWeight.w800),
-                          ),
+                    padding: const EdgeInsets.all(10),
+                    child: Row(children: [
+                      Expanded(child: Text(
+                        selectionMode ? 'المحدد: ${selectedNoteIds.length}' : 'إدارة قائمة الوارد',
+                        style: const TextStyle(color: navy, fontWeight: FontWeight.w800),
+                      )),
+                      TextButton.icon(
+                        onPressed: () => setState(() { selectionMode = !selectionMode; selectedNoteIds.clear(); }),
+                        icon: Icon(selectionMode ? Icons.close_rounded : Icons.checklist_rounded),
+                        label: Text(selectionMode ? 'إلغاء' : 'تحديد'),
+                      ),
+                      if (selectionMode) ...[
+                        TextButton(
+                          onPressed: () => setState(() {
+                            if (selectedNoteIds.length == docs.length) { selectedNoteIds.clear(); }
+                            else { selectedNoteIds..clear()..addAll(docs.map((d) => d.id)); }
+                          }),
+                          child: Text(selectedNoteIds.length == docs.length ? 'إلغاء الكل' : 'تحديد الكل'),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: docs.isEmpty ? null : () => deleteAllNotes(docs),
-                          style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                          icon: const Icon(Icons.delete_sweep_outlined),
-                          label: const Text('حذف الكل'),
-                        ),
+                        IconButton(tooltip: 'إزالة المحدد',
+                          onPressed: selectedNoteIds.isEmpty ? null : () => hideNotes(docs),
+                          icon: const Icon(Icons.delete_sweep_outlined, color: Colors.red)),
                       ],
-                    ),
+                    ]),
                   ),
                 );
               }
-              final doc = docs[index - (isAdmin ? 1 : 0)];
+              final doc = docs[index - 1];
               final data = doc.data();
               final edited = data['updatedAt'] is Timestamp;
               final isDeleting = deleting.contains(doc.id);
@@ -339,7 +347,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: TextButton.icon(
-                          onPressed: isDeleting ? null : () => deleteNote(doc),
+                          onPressed: isDeleting ? null : () { if (selectionMode) { setState(() { if (selectedNoteIds.contains(doc.id)) { selectedNoteIds.remove(doc.id); } else { selectedNoteIds.add(doc.id); } }); } else { hideNotes([doc]); } },
                           style: TextButton.styleFrom(foregroundColor: Colors.red),
                           icon: isDeleting
                               ? const SizedBox(
@@ -348,7 +356,7 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : const Icon(Icons.delete_outline_rounded),
-                          label: const Text('حذف الملاحظة'),
+                          label: const Text('إزالة من قائمتي'),
                         ),
                       ),
                     ],
@@ -356,6 +364,9 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
                 ),
               );
             },
+                ),
+              ),
+            ],
           );
         },
       ),

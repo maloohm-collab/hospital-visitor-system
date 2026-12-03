@@ -990,7 +990,8 @@ service cloud.firestore {
         && request.resource.data.readAt == request.time
       );
 
-      allow delete: if isActiveAdmin() && resource.data.recipientUid == request.auth.uid;
+      // Every active recipient may remove only their own notification copy.
+      allow delete: if isActiveUser() && resource.data.recipientUid == request.auth.uid;
     }
 
 
@@ -1393,6 +1394,16 @@ service cloud.firestore {
     }
 
     match /work_shift_notes/{noteId} {
+      // The sender and each addressed recipient may hide this shared note
+      // from their own list without changing visibility for other participants.
+      function isParticipant() {
+        return isActiveUser()
+          && (
+            resource.data.officerUid == request.auth.uid
+            || request.auth.uid in resource.data.recipientUids
+          );
+      }
+
       function isOfficerOwner() {
         return isActiveUser()
           && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
@@ -1481,12 +1492,17 @@ service cloud.firestore {
         && request.resource.data.hiddenFromOfficer == true
       );
 
-      allow delete: if isOfficerOwner()
-        || (
-          isActiveUser()
-          && request.auth.uid in resource.data.recipientUids
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin']
-        );
+      // Each participant may hide the shared note from their own list only.
+      allow update: if isParticipant()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hiddenFor'])
+        && request.resource.data.hiddenFor is list
+        && request.resource.data.hiddenFor.hasAll(resource.data.get('hiddenFor', []))
+        && request.resource.data.hiddenFor.size() == resource.data.get('hiddenFor', []).size() + 1
+        && !resource.data.get('hiddenFor', []).hasAny([request.auth.uid])
+        && request.resource.data.hiddenFor.hasAny([request.auth.uid]);
+
+      // Shared work-site notes are never deleted by an individual recipient.
+      allow delete: if false;
 
       // Independent read receipt for each work-note recipient.
       match /reads/{readerUid} {

@@ -44,7 +44,10 @@ class _AppSearchFieldState extends State<AppSearchField> {
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
-    onChanged: widget.onChanged,
+    onChanged: (value) {
+      widget.onChanged(value);
+      if (mounted) setState(() {});
+    },
     textDirection: TextDirection.rtl,
     textInputAction: TextInputAction.search,
     style: const TextStyle(color: Color(0xFF173653), fontSize: 15, fontWeight: FontWeight.w600),
