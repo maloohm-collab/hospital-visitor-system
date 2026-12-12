@@ -469,6 +469,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         key: 'hospital_visitor_pin_' + user.uid,
         value: pin,
       );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_failed_attempts_' + user.uid,
+      );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_locked_until_' + user.uid,
+      );
       if (mounted) setState(() => _hasPin = true);
       _pin.clear();
       _pinConfirm.clear();
@@ -494,6 +500,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     try {
       await _secureStorage.delete(
         key: 'hospital_visitor_pin_' + user.uid,
+      );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_failed_attempts_' + user.uid,
+      );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_locked_until_' + user.uid,
       );
       if (mounted) setState(() => _hasPin = false);
       _pin.clear();
