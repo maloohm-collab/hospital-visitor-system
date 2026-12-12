@@ -570,7 +570,6 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
               ],
             ),
           ),
-          backgroundColor: const Color(0xFFF3F6FA),
           body: TabBarView(children: [_activeShifts(), _receivedNotes()]),
         ),
       );
