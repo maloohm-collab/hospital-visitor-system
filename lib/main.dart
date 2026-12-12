@@ -162,11 +162,17 @@ class HospitalVisitorApp extends StatelessWidget {
 
 /// Restores the authenticated Firebase session automatically after app restarts.
 /// A signed-out user returns to the welcome/login flow.
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
   static const _storage = FlutterSecureStorage();
   static const _lockKey = 'hospital_visitor_local_lock_';
+  int _profileRetryKey = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -188,19 +194,33 @@ class AuthGate extends StatelessWidget {
             if (lockSnapshot.data == true) return const AuthScreen();
 
             return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              key: ValueKey(_profileRetryKey),
               future: FirebaseFirestore.instance.collection('users').doc(user.uid).get(),
               builder: (context, profileSnapshot) {
                 if (profileSnapshot.connectionState == ConnectionState.waiting) {
                   return const Scaffold(body: Center(child: CircularProgressIndicator()));
                 }
                 if (profileSnapshot.hasError || !profileSnapshot.hasData) {
-                  return const Scaffold(
+                  return Scaffold(
                     body: Center(
                       child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'تعذر الاتصال للتحقق من الحساب. تحقق من الإنترنت ثم أعد المحاولة؛ ستبقى جلستك محفوظة.',
-                          textAlign: TextAlign.center,
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.wifi_off_rounded, size: 42, color: Color(0xFF526579)),
+                            const SizedBox(height: 14),
+                            const Text(
+                              'تعذر الاتصال للتحقق من الحساب. تحقق من الإنترنت ثم أعد المحاولة؛ ستبقى جلستك محفوظة.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 18),
+                            FilledButton.icon(
+                              onPressed: () => setState(() => _profileRetryKey++),
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('إعادة المحاولة'),
+                            ),
+                          ],
                         ),
                       ),
                     ),
