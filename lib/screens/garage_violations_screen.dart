@@ -142,7 +142,6 @@ class _GarageViolationsScreenState extends State<GarageViolationsScreen> {
   Widget build(BuildContext context) {
     final uid = _uid;
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
       appBar: AppBar(
         title: Text(_canReview ? 'بلاغات مخالفات الكراجات' : 'ملاحظات ومخالفات السيارات'),
         backgroundColor: _navy,
