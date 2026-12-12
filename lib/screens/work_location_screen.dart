@@ -576,7 +576,6 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
     }
     return Scaffold(
       appBar: AppBar(title: const Text('مباشرة العمل')),
-      backgroundColor: const Color(0xFFF3F6FA),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: db.collection('active_work_shifts').doc(uid).snapshots(),
         builder: (context, pointerSnap) {
