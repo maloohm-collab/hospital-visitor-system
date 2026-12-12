@@ -10,7 +10,6 @@ class FixedInstructionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F4F8),
       appBar: AppBar(
         title: const Text('التعليمات الثابتة'),
         backgroundColor: navy,

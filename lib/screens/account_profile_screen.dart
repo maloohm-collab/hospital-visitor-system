@@ -469,6 +469,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
         key: 'hospital_visitor_pin_' + user.uid,
         value: pin,
       );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_failed_attempts_' + user.uid,
+      );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_locked_until_' + user.uid,
+      );
       if (mounted) setState(() => _hasPin = true);
       _pin.clear();
       _pinConfirm.clear();
@@ -494,6 +500,12 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     try {
       await _secureStorage.delete(
         key: 'hospital_visitor_pin_' + user.uid,
+      );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_failed_attempts_' + user.uid,
+      );
+      await _secureStorage.delete(
+        key: 'hospital_visitor_pin_locked_until_' + user.uid,
       );
       if (mounted) setState(() => _hasPin = false);
       _pin.clear();
@@ -546,6 +558,55 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       MaterialPageRoute(builder: (_) => const AuthScreen()),
       (_) => false,
     );
+  }
+
+
+  Future<void> _confirmSignOut() async {
+    final shouldSignOut = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تسجيل الخروج من الحساب؟'),
+        content: const Text(
+          'ستنتهي جلسة الحساب على هذا الجهاز وتعود إلى شاشة تسجيل الدخول. '
+          'لن تُحذف بياناتك أو رمز الدخول السريع المحفوظ على هذا الهاتف.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB42318)),
+            child: const Text('تسجيل الخروج'),
+          ),
+        ],
+      ),
+    );
+    if (shouldSignOut != true || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await _secureStorage.delete(
+          key: 'hospital_visitor_local_lock_${user.uid}',
+        );
+      }
+      await FirebaseAuth.instance.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthScreen()),
+        (_) => false,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجددًا.')),
+        );
+        setState(() => _saving = false);
+      }
+    }
   }
 
   String _roleLabel(String role) {
@@ -870,6 +931,18 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     label: const Text('عن التطبيق والمؤسس'),
                   ),
                   const SizedBox(height: 12),
+
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : _confirmSignOut,
+                    icon: const Icon(Icons.logout_rounded),
+                    label: const Text('تسجيل الخروج من الحساب'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB42318),
+                      side: const BorderSide(color: Color(0xFFD6A2A2)),
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
                   OutlinedButton.icon(
                     onPressed: _saving ? null : _confirmLockApp,
                     icon: const Icon(Icons.lock_outline_rounded),

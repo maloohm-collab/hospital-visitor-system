@@ -170,26 +170,35 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
   }
 
   Future<void> _deleteNote(String noteId) async {
-    if (officer || busy) return;
+    if (officer || busy || uid.isEmpty) return;
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('حذف الملاحظة؟'),
-        content: const Text('سيتم حذف الملاحظة من قائمة المستلمين. لا يمكن التراجع عن هذا الإجراء.'),
+        title: const Text('إزالة الملاحظة من قائمتك؟'),
+        content: const Text(
+          'ستختفي هذه الملاحظة من قائمتك فقط، وستبقى محفوظة وظاهرة لبقية المشاركين.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('حذف')),
+            child: const Text('إزالة من قائمتي'),
+          ),
         ],
       ),
     );
-    if (yes != true) return;
+    if (yes != true || !mounted) return;
+    setState(() => busy = true);
     try {
-      await db.collection('work_shift_notes').doc(noteId).delete();
-      msg('تم حذف الملاحظة.');
+      await db.collection('work_shift_notes').doc(noteId).update({
+        'hiddenFor': FieldValue.arrayUnion([uid]),
+      });
+      msg('تمت إزالة الملاحظة من قائمتك فقط.');
     } on FirebaseException catch (e) {
-      msg('تعذر حذف الملاحظة (' + e.code + ').');
+      msg('تعذرت إزالة الملاحظة من قائمتك (' + e.code + ').');
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -272,7 +281,7 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
       TextButton.icon(
         onPressed: busy ? null : () => _deleteNote(noteId),
         style: TextButton.styleFrom(foregroundColor: Colors.red),
-        icon: const Icon(Icons.delete_outline_rounded, size: 18), label: const Text('حذف'),
+        icon: const Icon(Icons.visibility_off_outlined, size: 18), label: const Text('إزالة من قائمتي'),
       ),
     ],
   );
@@ -501,7 +510,12 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
       if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
       final docs = (snap.data?.docs ?? []).where((doc) {
         final d = doc.data();
-        return matchesSearchText(_searchTerm, [d['officerName'], d['officerUid'], d['locationName'], d['body'], d['forwardedByName']]);
+        final hiddenFor = d['hiddenFor'] as List<dynamic>? ?? const [];
+        return !hiddenFor.contains(uid) &&
+            matchesSearchText(_searchTerm, [
+              d['officerName'], d['officerUid'], d['locationName'],
+              d['body'], d['forwardedByName'],
+            ]);
       }).toList()..sort((a, b) {
         final x = a.data()['createdAt']; final y = b.data()['createdAt'];
         if (x is Timestamp && y is Timestamp) return y.compareTo(x);
@@ -556,14 +570,12 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
               ],
             ),
           ),
-          backgroundColor: const Color(0xFFF3F6FA),
           body: TabBarView(children: [_activeShifts(), _receivedNotes()]),
         ),
       );
     }
     return Scaffold(
       appBar: AppBar(title: const Text('مباشرة العمل')),
-      backgroundColor: const Color(0xFFF3F6FA),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: db.collection('active_work_shifts').doc(uid).snapshots(),
         builder: (context, pointerSnap) {
