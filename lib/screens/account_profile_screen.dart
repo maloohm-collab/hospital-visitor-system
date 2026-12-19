@@ -8,7 +8,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'auth_screen.dart';
 import 'package:image/image.dart' as img;
-import '../widgets/official_hospital_header.dart';
 import 'founder_screen.dart';
 
 /// ملف الحساب: يسمح بتعديل البيانات الشخصية فقط، ولا يتيح تغيير الدور أو حالة الحساب.
@@ -21,7 +20,6 @@ class AccountProfileScreen extends StatefulWidget {
 
 class _AccountProfileScreenState extends State<AccountProfileScreen> {
   static const _navy = Color(0xFF082B55);
-  static const _teal = Color(0xFF12B8B0);
   static const _secureStorage = FlutterSecureStorage();
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
