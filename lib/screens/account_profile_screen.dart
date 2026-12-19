@@ -618,243 +618,459 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     }
   }
 
+  Widget _sectionHeading(IconData icon, String title, String subtitle) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF2F9),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: _navy, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(
+                  color: _navy, fontSize: 16, fontWeight: FontWeight.w900,
+                )),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(
+                  color: Color(0xFF647487), fontSize: 11, height: 1.4,
+                )),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE1E9F0)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A082B55), blurRadius: 16, offset: Offset(0, 5)),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _smallAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    bool destructive = false,
+  }) {
+    final color = destructive ? const Color(0xFFAD4545) : _navy;
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: destructive ? const Color(0xFFE8CACA) : const Color(0xFFD5E0E9)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final photo = _photoUrl.text.trim();
     final photoProvider = _photoProvider(photo);
+    final isStaff = _role == 'security_officer' || _role == 'supervisor';
+    final isAdmin = _role == 'admin';
+    final roleTitle = _roleLabel(_role);
+    final displayName = _name.text.trim().isEmpty ? 'ملف الموظف' : _name.text.trim();
+
     return Scaffold(
-      appBar: AppBar(title: const Text('حسابي')),
+      appBar: AppBar(
+        title: const Text('حسابي'),
+        centerTitle: true,
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
               child: ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                 children: [
-                  const OfficialHospitalHeader(),
+                  // بطاقة تعريف موحدة لجميع الأدوار.
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
-                        colors: [_navy, Color(0xFF14558A)],
+                        colors: [_navy, Color(0xFF174F7B), Color(0xFF23658A)],
                       ),
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x1C082B55), blurRadius: 18, offset: Offset(0, 8)),
+                      ],
                     ),
                     child: Column(
                       children: [
-                        CircleAvatar(
-                          radius: 42,
-                          backgroundColor: Colors.white,
-                          backgroundImage: photoProvider,
-                          child: photoProvider != null
-                              ? null
-                              : const Icon(Icons.person_rounded, size: 46, color: _teal),
+                        Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.72), width: 2),
+                              ),
+                              child: CircleAvatar(
+                                radius: 43,
+                                backgroundColor: const Color(0xFFEAF2F8),
+                                backgroundImage: photoProvider,
+                                child: photoProvider == null
+                                    ? const Icon(Icons.person_rounded, size: 48, color: _navy)
+                                    : null,
+                              ),
+                            ),
+                            Material(
+                              color: const Color(0xFFD9AC55),
+                              shape: const CircleBorder(),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: _saving ? null : _pickPhoto,
+                                child: const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Icon(Icons.camera_alt_rounded, size: 17, color: _navy),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 13),
                         Text(
-                          _name.text.trim().isEmpty ? 'ملف الموظف' : _name.text.trim(),
+                          displayName,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
                         ),
-                        const SizedBox(height: 5),
-                        Text(_roleLabel(_role), style: const TextStyle(color: Colors.white70)),
+                        const SizedBox(height: 9),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.verified_user_rounded, color: Color(0xFFE8C879), size: 15),
+                              const SizedBox(width: 6),
+                              Text(roleTitle, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                        ),
+                        if (isStaff) ...[
+                          const SizedBox(height: 13),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.schedule_rounded, size: 16, color: Color(0xFFE8C879)),
+                                const SizedBox(width: 7),
+                                Text('الشفت الحالي  •  $_currentShift', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _smallAction(
+                              icon: Icons.photo_library_outlined,
+                              label: 'تغيير الصورة',
+                              onPressed: _saving ? null : _pickPhoto,
+                            ),
+                            if (photo.isNotEmpty)
+                              _smallAction(
+                                icon: Icons.delete_outline_rounded,
+                                label: 'حذف الصورة',
+                                destructive: true,
+                                onPressed: _saving ? null : _removePhoto,
+                              ),
+                            if (photo != _savedPhoto)
+                              _smallAction(
+                                icon: Icons.cloud_upload_outlined,
+                                label: 'حفظ الصورة',
+                                onPressed: _saving ? null : _savePhoto,
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _name,
-                          onChanged: (_) { if (mounted) setState(() {}); },
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'الاسم الكامل',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: (value) {
-                            final parts = (value ?? '').trim().split(RegExp(r'\s+'))
-                                .where((part) => part.isNotEmpty).length;
-                            final requiresFour = _role == 'security_officer' || _role == 'supervisor';
-                            return parts < (requiresFour ? 4 : 3)
-                                ? (requiresFour ? 'أدخل الاسم الرباعي كاملاً' : 'أدخل الاسم الكامل')
-                                : null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _phone,
-                          onChanged: (_) { if (mounted) setState(() {}); },
-                          keyboardType: TextInputType.phone,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'رقم الهاتف',
-                            hintText: '07XXXXXXXX',
-                            prefixIcon: Icon(Icons.phone_outlined),
-                          ),
-                          validator: (value) {
-                            if (_role != 'security_officer' && _role != 'supervisor') return null;
-                            final digits = (value ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-                            return digits.length < 9 ? 'أدخل رقم هاتف صحيحاً' : null;
-                          },
-                        ),
-                        if (_role == 'security_officer' || _role == 'supervisor') ...[
-                          const SizedBox(height: 14),
-                          DropdownButtonFormField<String>(
-                            value: _currentShift,
+                  const SizedBox(height: 20),
+
+                  // البيانات الشخصية ووسائل التواصل.
+                  _sectionCard(
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _sectionHeading(Icons.badge_outlined, 'البيانات الشخصية', 'معلومات الحساب ووسائل التواصل'),
+                          TextFormField(
+                            controller: _name,
+                            onChanged: (_) { if (mounted) setState(() {}); },
+                            textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
-                              labelText: 'الشفت الحالي',
-                              prefixIcon: Icon(Icons.schedule_rounded)),
-                            items: const [
-                              DropdownMenuItem(value: 'A', child: Text('الشفت A')),
-                              DropdownMenuItem(value: 'B', child: Text('الشفت B')),
-                              DropdownMenuItem(value: 'C', child: Text('الشفت C')),
-                            ],
-                            onChanged: _saving ? null : (value) {
-                              if (value != null) setState(() => _currentShift = value);
+                              labelText: 'الاسم الكامل',
+                              prefixIcon: Icon(Icons.person_outline_rounded),
+                            ),
+                            validator: (value) {
+                              final parts = (value ?? '').trim().split(RegExp(r'\s+'))
+                                  .where((part) => part.isNotEmpty).length;
+                              final requiresFour = _role == 'security_officer' || _role == 'supervisor';
+                              return parts < (requiresFour ? 4 : 3)
+                                  ? (requiresFour ? 'أدخل الاسم الرباعي كاملاً' : 'أدخل الاسم الكامل')
+                                  : null;
                             },
                           ),
-                        ],
-                        const SizedBox(height: 14),
-                        if (_role == 'admin') ...[
+                          const SizedBox(height: 13),
                           TextFormField(
-                            controller: _emailController,
+                            controller: _phone,
                             onChanged: (_) { if (mounted) setState(() {}); },
-                            keyboardType: TextInputType.emailAddress,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
-                              labelText: 'البريد الإلكتروني',
-                              prefixIcon: Icon(Icons.email_outlined),
+                              labelText: 'رقم الهاتف',
+                              hintText: '07XXXXXXXX',
+                              prefixIcon: Icon(Icons.phone_outlined),
                             ),
+                            validator: (value) {
+                              if (!isStaff) return null;
+                              final digits = (value ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                              return digits.length < 9 ? 'أدخل رقم هاتف صحيحاً' : null;
+                            },
                           ),
-                          if (_emailController.text.trim() != _email)
-                            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-                              onPressed: _saving ? null : _saveEmail,
-                              icon: const Icon(Icons.save_outlined),
-                              label: const Text('حفظ البريد الإلكتروني'),
-                            )),
-                        ] else TextFormField(
-                          initialValue: _email,
-                          readOnly: true,
-                          decoration: const InputDecoration(
-                            labelText: 'البريد الإلكتروني (غير قابل للتعديل)',
-                            prefixIcon: Icon(Icons.email_outlined),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        OutlinedButton.icon(
-                          onPressed: _saving ? null : _pickPhoto,
-                          icon: const Icon(Icons.add_a_photo_outlined),
-                          label: const Text('اختيار أو تغيير الصورة'),
-                        ),
-                        if (_photoUrl.text.trim() != _savedPhoto)
-                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-                            onPressed: _saving ? null : _savePhoto,
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text('حفظ الصورة'),
-                          )),
-                        if (_phone.text.trim() != _savedPhone)
-                          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-                            onPressed: _saving ? null : _savePhone,
-                            icon: const Icon(Icons.save_outlined),
-                            label: const Text('حفظ رقم الهاتف'),
-                          )),
-                        if (_photoUrl.text.trim().isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: _saving ? null : _removePhoto,
-                            icon: const Icon(Icons.delete_outline_rounded),
-                            label: const Text('حذف الصورة الحالية'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFFB42318),
+                          if (isStaff) ...[
+                            const SizedBox(height: 13),
+                            DropdownButtonFormField<String>(
+                              value: _currentShift,
+                              decoration: const InputDecoration(
+                                labelText: 'الشفت الحالي',
+                                prefixIcon: Icon(Icons.schedule_rounded),
+                              ),
+                              items: const [
+                                DropdownMenuItem(value: 'A', child: Text('الشفت A')),
+                                DropdownMenuItem(value: 'B', child: Text('الشفت B')),
+                                DropdownMenuItem(value: 'C', child: Text('الشفت C')),
+                              ],
+                              onChanged: _saving ? null : (value) {
+                                if (value != null) setState(() => _currentShift = value);
+                              },
                             ),
+                          ],
+                          const SizedBox(height: 13),
+                          if (isAdmin)
+                            TextFormField(
+                              controller: _emailController,
+                              onChanged: (_) { if (mounted) setState(() {}); },
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: const InputDecoration(
+                                labelText: 'البريد الإلكتروني',
+                                prefixIcon: Icon(Icons.email_outlined),
+                              ),
+                            )
+                          else
+                            TextFormField(
+                              initialValue: _email,
+                              readOnly: true,
+                              decoration: const InputDecoration(
+                                labelText: 'البريد الإلكتروني',
+                                prefixIcon: Icon(Icons.email_outlined),
+                              ),
+                            ),
+                          if (isAdmin && _emailController.text.trim() != _email) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: _saving ? null : _saveEmail,
+                                icon: const Icon(Icons.save_outlined),
+                                label: const Text('حفظ البريد الإلكتروني'),
+                              ),
+                            ),
+                          ],
+                          if (!isStaff && _phone.text.trim() != _savedPhone) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: _saving ? null : _savePhone,
+                                icon: const Icon(Icons.save_outlined),
+                                label: const Text('حفظ رقم الهاتف'),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          if (_name.text.trim() != _savedName || (isStaff && (_phone.text.trim() != _savedPhone || _currentShift != _savedShift)))
+                            FilledButton.icon(
+                              onPressed: _saving ? null : _save,
+                              icon: _saving
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : const Icon(Icons.check_circle_outline_rounded),
+                              label: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ التغييرات'),
+                            ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'لا يمكن تعديل الدور أو حالة الحساب من هذه الشاشة؛ هذه الصلاحيات للإدارة فقط.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 11, height: 1.5, color: Color(0xFF647487)),
                           ),
                         ],
-                        const SizedBox(height: 8),
-                        const Text(
-                          'يمكنك تعديل الاسم ورقم الهاتف مباشرة، ثم حفظ جميع التغييرات من زر «حفظ بيانات الحساب».',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF526579)),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF4F7FB),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFDCE5ED)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_role == 'admin') ...[
-                          const Text('إعدادات حساب الإدارة', style: TextStyle(color: _navy, fontSize: 19, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 8),
-                          const Text('أدخل كلمة المرور الحالية لتأكيد تغيير البريد أو كلمة المرور.', style: TextStyle(color: Color(0xFF526579), fontSize: 13)),
-                          const SizedBox(height: 12),
+                  const SizedBox(height: 16),
+
+                  // إعدادات الإدارة محصورة بمدير الموقع.
+                  if (isAdmin) ...[
+                    _sectionCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _sectionHeading(Icons.admin_panel_settings_outlined, 'إعدادات الإدارة', 'تحديث بيانات الدخول ورمز تأكيد الإدارة'),
                           TextField(
                             controller: _currentPassword,
                             obscureText: true,
-                            decoration: const InputDecoration(labelText: 'كلمة المرور الحالية', prefixIcon: Icon(Icons.lock_outline)),
+                            decoration: const InputDecoration(
+                              labelText: 'كلمة المرور الحالية',
+                              prefixIcon: Icon(Icons.lock_outline_rounded),
+                            ),
                           ),
                           const SizedBox(height: 12),
                           TextField(
                             controller: _newPassword,
                             onChanged: (_) { if (mounted) setState(() {}); },
                             obscureText: true,
-                            decoration: const InputDecoration(labelText: 'كلمة المرور الجديدة', prefixIcon: Icon(Icons.password_outlined)),
+                            decoration: const InputDecoration(
+                              labelText: 'كلمة المرور الجديدة',
+                              prefixIcon: Icon(Icons.password_rounded),
+                            ),
                           ),
-                          if (_newPassword.text.isNotEmpty)
-                            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-                              onPressed: _saving ? null : _savePassword,
-                              icon: const Icon(Icons.save_outlined),
-                              label: const Text('حفظ كلمة المرور'),
-                            )),
-                          const Divider(height: 24),
-                          Text('رمز تأكيد الإدارة (5 أرقام)', style: const TextStyle(color: _navy, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 5),
-                          Text(_hasAdminPin ? 'يوجد رمز إدارة محفوظ على هذا الجهاز. أدخل رمزًا جديدًا لتغييره.' : 'يمكنك تعيين رمز الإدارة الآن أو لاحقًا.', style: const TextStyle(color: Color(0xFF526579), fontSize: 12)),
-                          const SizedBox(height: 10),
-                          TextField(controller: _adminPin, onChanged: (_) { if (mounted) setState(() {}); }, obscureText: true, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)], decoration: const InputDecoration(labelText: 'رمز الإدارة الجديد (5 أرقام)', prefixIcon: Icon(Icons.admin_panel_settings_outlined))),
-                          const SizedBox(height: 10),
-                          TextField(controller: _adminPinConfirm, onChanged: (_) { if (mounted) setState(() {}); }, obscureText: true, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)], decoration: const InputDecoration(labelText: 'تأكيد رمز الإدارة')),
-                          if (_adminPin.text.isNotEmpty || _adminPinConfirm.text.isNotEmpty)
-                            FilledButton.icon(onPressed: _saving ? null : _saveAdminPin, icon: const Icon(Icons.save_outlined), label: const Text('حفظ رمز الإدارة')),
+                          if (_newPassword.text.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: TextButton.icon(
+                                onPressed: _saving ? null : _savePassword,
+                                icon: const Icon(Icons.save_outlined),
+                                label: const Text('حفظ كلمة المرور'),
+                              ),
+                            ),
+                          ],
                           const Divider(height: 28),
+                          Text(
+                            'رمز تأكيد الإدارة • 5 أرقام',
+                            style: const TextStyle(color: _navy, fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            _hasAdminPin
+                                ? 'يوجد رمز إدارة محفوظ على هذا الجهاز. أدخل رمزاً جديداً لتغييره.'
+                                : 'يمكنك تعيين رمز الإدارة الآن أو لاحقاً.',
+                            style: const TextStyle(color: Color(0xFF647487), fontSize: 12, height: 1.5),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _adminPin,
+                            onChanged: (_) { if (mounted) setState(() {}); },
+                            obscureText: true,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+                            decoration: const InputDecoration(
+                              labelText: 'رمز الإدارة الجديد',
+                              prefixIcon: Icon(Icons.pin_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _adminPinConfirm,
+                            onChanged: (_) { if (mounted) setState(() {}); },
+                            obscureText: true,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+                            decoration: const InputDecoration(
+                              labelText: 'تأكيد رمز الإدارة',
+                              prefixIcon: Icon(Icons.verified_user_outlined),
+                            ),
+                          ),
+                          if (_adminPin.text.isNotEmpty || _adminPinConfirm.text.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            FilledButton.tonalIcon(
+                              onPressed: _saving ? null : _saveAdminPin,
+                              icon: const Icon(Icons.save_outlined),
+                              label: const Text('حفظ رمز الإدارة'),
+                            ),
+                          ],
                         ],
-                        const Text(
-                          'رمز الدخول السريع (PIN)',
-                          style: TextStyle(
-                            color: _navy,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // PIN موحد للحسابات الثلاثة.
+                  _sectionCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _sectionHeading(Icons.shield_outlined, 'الأمان والدخول السريع', 'إدارة رمز PIN الخاص بهذا الجهاز'),
+                        Container(
+                          padding: const EdgeInsets.all(13),
+                          decoration: BoxDecoration(
+                            color: _hasPin ? const Color(0xFFEAF7F3) : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _hasPin ? Icons.verified_user_rounded : Icons.info_outline_rounded,
+                                color: _hasPin ? const Color(0xFF25846D) : const Color(0xFF647487),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  _hasPin ? 'رمز الدخول السريع مفعّل على هذا الجهاز' : 'لم يتم إعداد رمز دخول سريع لهذا الجهاز',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _navy),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          _hasPin
-                              ? 'يوجد رمز محفوظ على هذا الجهاز. أدخل رمزًا جديدًا لتعديله.'
-                              : 'أنشئ رمزًا من 4 أرقام لتسهيل الدخول على هذا الجهاز.',
-                          style: const TextStyle(
-                            color: Color(0xFF526579),
-                            fontSize: 13,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 13),
                         TextField(
                           controller: _pin,
                           obscureText: true,
                           keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(4),
-                          ],
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
                           decoration: const InputDecoration(
                             labelText: 'رمز PIN الجديد (4 أرقام)',
                             prefixIcon: Icon(Icons.pin_outlined),
@@ -866,91 +1082,80 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                           controller: _pinConfirm,
                           obscureText: true,
                           keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(4),
-                          ],
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
                           decoration: const InputDecoration(
                             labelText: 'تأكيد رمز PIN',
                             prefixIcon: Icon(Icons.lock_outline_rounded),
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 13),
                         FilledButton.icon(
                           onPressed: _saving ? null : _savePin,
                           icon: const Icon(Icons.lock_reset_rounded),
-                          label: Text(_hasPin ? 'حفظ الرمز الجديد' : 'إضافة رمز PIN'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _navy,
-                            minimumSize: const Size.fromHeight(48),
-                          ),
+                          label: Text(_hasPin ? 'تحديث رمز PIN' : 'تفعيل رمز PIN'),
                         ),
                         if (_hasPin) ...[
                           const SizedBox(height: 8),
-                          OutlinedButton.icon(
+                          _smallAction(
+                            icon: Icons.delete_outline_rounded,
+                            label: 'إلغاء رمز الدخول السريع',
+                            destructive: true,
                             onPressed: _saving ? null : _removePin,
-                            icon: const Icon(Icons.delete_outline_rounded),
-                            label: const Text('إلغاء رمز الدخول السريع'),
                           ),
                         ],
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 10),
                         const Text(
-                          'الرمز محفوظ بأمان على هذا الهاتف فقط، ولا يحل محل كلمة المرور بعد تسجيل الخروج الكامل.',
+                          'يُحفظ الرمز بأمان على هذا الهاتف فقط، ولا يحل محل كلمة المرور بعد تسجيل الخروج الكامل.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Color(0xFF526579),
-                            fontSize: 11,
-                            height: 1.5,
+                          style: TextStyle(color: Color(0xFF647487), fontSize: 11, height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  _sectionCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _sectionHeading(Icons.more_horiz_rounded, 'معلومات وإجراءات الحساب', 'خيارات إضافية لإدارة جلسة التطبيق'),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => const FounderScreen(),
+                          )),
+                          icon: const Icon(Icons.info_outline_rounded),
+                          label: const Text('عن التطبيق والمؤسس'),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _confirmLockApp,
+                          icon: const Icon(Icons.lock_outline_rounded),
+                          label: const Text('قفل التطبيق'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _navy,
+                            side: const BorderSide(color: Color(0xFFD5E0E9)),
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _confirmSignOut,
+                          icon: const Icon(Icons.logout_rounded),
+                          label: const Text('تسجيل الخروج من الحساب'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFAD4545),
+                            side: const BorderSide(color: Color(0xFFE8CACA)),
+                            minimumSize: const Size.fromHeight(48),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  if (_name.text.trim() != _savedName || _currentShift != _savedShift)
-                    FilledButton.icon(
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.save_rounded),
-                      label: Text(_saving ? 'جارٍ الحفظ...' : 'حفظ بيانات الملف'),
-                      style: FilledButton.styleFrom(backgroundColor: _teal),
-                    ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'لا يمكن تعديل الدور أو حالة الحساب من هذه الشاشة؛ هذه الصلاحيات للإدارة فقط.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, height: 1.6, color: Color(0xFF526579)),
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(
-                      builder: (_) => const FounderScreen(),
-                    )),
-                    icon: const Icon(Icons.info_outline_rounded),
-                    label: const Text('عن التطبيق والمؤسس'),
-                  ),
-                  const SizedBox(height: 12),
-
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _saving ? null : _confirmSignOut,
-                    icon: const Icon(Icons.logout_rounded),
-                    label: const Text('تسجيل الخروج من الحساب'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFB42318),
-                      side: const BorderSide(color: Color(0xFFD6A2A2)),
-                      minimumSize: const Size.fromHeight(48),
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _saving ? null : _confirmLockApp,
-                    icon: const Icon(Icons.lock_outline_rounded),
-                    label: const Text('قفل التطبيق'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFB42318),
-                      side: const BorderSide(color: Color(0xFFD6A2A2)),
-                      minimumSize: const Size.fromHeight(48),
+                  const SizedBox(height: 10),
+                  const Center(
+                    child: Text(
+                      'نظام زوار مستشفى الزرقاء الحكومي',
+                      style: TextStyle(color: Color(0xFF8795A3), fontSize: 10, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
