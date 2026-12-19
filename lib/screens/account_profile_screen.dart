@@ -923,6 +923,20 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                       subtitle: 'تحديث كلمة المرور وبيانات الدخول',
                       children: [
                         TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined)),
+                        ),
+                        if (_emailController.text.trim() != _email) ...[
+                          const SizedBox(height: 8),
+                          FilledButton.tonalIcon(
+                            onPressed: _saving ? null : _saveEmail,
+                            icon: const Icon(Icons.mark_email_read_outlined),
+                            label: const Text('تحديث البريد الإلكتروني'),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        TextField(
                           controller: _currentPassword,
                           obscureText: true,
                           decoration: const InputDecoration(labelText: 'كلمة المرور الحالية', prefixIcon: Icon(Icons.lock_outline_rounded)),
