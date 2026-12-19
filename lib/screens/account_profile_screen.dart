@@ -200,33 +200,38 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     final isStaff = _role == 'security_officer' || _role == 'supervisor';
     final name = _name.text.trim();
     final phone = _phone.text.trim();
+    final photo = _photoUrl.text.trim();
     if (user == null ||
         (name == _savedName &&
-            (!isStaff || (phone == _savedPhone && _currentShift == _savedShift)))) {
+            phone == _savedPhone &&
+            (!isStaff || _currentShift == _savedShift))) {
       return;
     }
     setState(() => _saving = true);
     try {
+      // Send the complete required profile fields for admins and staff.
       await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
         'displayName': name,
-        if (isStaff) 'phone': phone,
+        'phone': phone,
+        'photoURL': photo,
         if (isStaff) 'currentShift': _currentShift,
         if (isStaff) 'profileCompleted': true,
       });
       await user.updateDisplayName(name);
       _savedName = name;
-      if (isStaff) _savedPhone = phone;
+      _savedPhone = phone;
+      _savedPhoto = photo;
       _savedShift = _currentShift;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم حفظ بيانات الحساب بنجاح.')),
       );
     } on FirebaseException catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر حفظ الاسم (${error.code}).')),
+        SnackBar(content: Text('تعذر حفظ بيانات الحساب (' + error.code + ').')),
       );
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر حفظ الاسم. حاول مجددًا.')),
+        const SnackBar(content: Text('تعذر حفظ بيانات الحساب. حاول مجددًا.')),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -276,33 +281,6 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       );
     }
     return entered == true;
-  }
-
-  Future<void> _savePhone() async {
-    if (!await _confirmAdminPin()) return;
-    final value = _phone.text.trim();
-    if (value.isNotEmpty && value.replaceAll(RegExp(r'[^0-9+]'), '').length < 9) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('أدخل رقم هاتف صحيحًا أو اترك الحقل فارغًا.')),
-      );
-      return;
-    }
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-    setState(() => _saving = true);
-    try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).update({'phone': value});
-      _savedPhone = value;
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم حفظ رقم الهاتف دون توثيق.')),
-      );
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر حفظ رقم الهاتف.')),
-      );
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
   }
 
   Future<void> _savePhoto() async {
@@ -843,12 +821,13 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                               prefixIcon: Icon(Icons.person_outline_rounded),
                             ),
                             validator: (value) {
-                              final parts = (value ?? '').trim().split(RegExp(r'\s+'))
-                                  .where((part) => part.isNotEmpty).length;
-                              final requiresFour = _role == 'security_officer' || _role == 'supervisor';
-                              return parts < (requiresFour ? 4 : 3)
-                                  ? (requiresFour ? 'أدخل الاسم الرباعي كاملاً' : 'أدخل الاسم الكامل')
-                                  : null;
+                              final name = (value ?? '').trim();
+                              if (_role == 'security_officer' || _role == 'supervisor') {
+                                final parts = name.split(RegExp(r'\s+'))
+                                    .where((part) => part.isNotEmpty).length;
+                                return parts < 4 ? 'أدخل الاسم الرباعي كاملاً' : null;
+                              }
+                              return name.length < 3 ? 'أدخل الاسم الكامل' : null;
                             },
                           ),
                           const SizedBox(height: 13),
@@ -863,7 +842,6 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                               prefixIcon: Icon(Icons.phone_outlined),
                             ),
                             validator: (value) {
-                              if (!isStaff) return null;
                               final digits = (value ?? '').replaceAll(RegExp(r'[^0-9]'), '');
                               return digits.length < 9 ? 'أدخل رقم هاتف صحيحاً' : null;
                             },
@@ -917,19 +895,8 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                               ),
                             ),
                           ],
-                          if (!isStaff && _phone.text.trim() != _savedPhone) ...[
-                            const SizedBox(height: 8),
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: TextButton.icon(
-                                onPressed: _saving ? null : _savePhone,
-                                icon: const Icon(Icons.save_outlined),
-                                label: const Text('حفظ رقم الهاتف'),
-                              ),
-                            ),
-                          ],
                           const SizedBox(height: 12),
-                          if (_name.text.trim() != _savedName || (isStaff && (_phone.text.trim() != _savedPhone || _currentShift != _savedShift)))
+                          if (_name.text.trim() != _savedName || _phone.text.trim() != _savedPhone || (isStaff && _currentShift != _savedShift))
                             FilledButton.icon(
                               onPressed: _saving ? null : _save,
                               icon: _saving
