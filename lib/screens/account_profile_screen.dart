@@ -200,7 +200,10 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
     final isStaff = _role == 'security_officer' || _role == 'supervisor';
     final name = _name.text.trim();
     final phone = _phone.text.trim();
-    final photo = _photoUrl.text.trim();
+    var photo = _photoUrl.text.trim();
+    if (photo.startsWith('/') && await File(photo).exists()) {
+      photo = _sharedPhotoData(File(photo));
+    }
     if (user == null ||
         (name == _savedName &&
             phone == _savedPhone &&
@@ -221,6 +224,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       _savedName = name;
       _savedPhone = phone;
       _savedPhoto = photo;
+      if (mounted) setState(() => _photoUrl.text = photo);
       _savedShift = _currentShift;
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم حفظ بيانات الحساب بنجاح.')),
