@@ -486,6 +486,21 @@ class DashboardScreen extends StatelessWidget {
           context,
           MaterialPageRoute(
             builder: (_) {
+              // خدمات ضابط الأمن الأساسية تفتح مباشرة دون شاشة تصنيف وسيطة.
+              if (userRole == 'security_officer') {
+                if (category.title == 'التعليمات الثابتة') {
+                  return const FixedInstructionsScreen();
+                }
+                if (category.title == 'مباشرة العمل') {
+                  return const WorkLocationScreen(userRole: 'security_officer');
+                }
+                if (category.title == 'كشوف المناوبات') {
+                  return const SecurityDutyRostersHubScreen();
+                }
+                if (category.title == 'التقارير الرسمية') {
+                  return ReportCenterScreen(userRole: 'security_officer');
+                }
+              }
               if (category.title == 'إدارة إعدادات التطبيق') {
                 return const AppSettingsManagementScreen();
               }
