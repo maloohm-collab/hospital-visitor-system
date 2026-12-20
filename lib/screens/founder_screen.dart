@@ -20,48 +20,35 @@ class FounderScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [Color(0xFF123F69), Color(0xFF082B55), Color(0xFF087E78)],
-              ),
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: const [
-                BoxShadow(color: Color(0x22082B55), blurRadius: 20, offset: Offset(0, 8)),
-              ],
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 18),
             child: Column(
               children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.13),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: gold, width: 1.5),
-                  ),
-                  child: const Icon(Icons.local_hospital_rounded, color: Colors.white, size: 39),
-                ),
-                const SizedBox(height: 17),
                 const Text(
                   'شركة الصخرة للخدمات والاستشارات الأمنية',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white, fontSize: 21, height: 1.45, fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    color: navy,
+                    fontSize: 21,
+                    height: 1.5,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
-                const SizedBox(height: 7),
+                const SizedBox(height: 5),
                 const Text(
                   'مستشفى الزرقاء الحكومي الجديد',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFE2F2F8), fontSize: 14, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: Color(0xFF526579),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          _section(
+          const SizedBox(height: 4),
+          _section(_section(
             icon: Icons.info_outline_rounded,
             title: 'نبذة عن التطبيق',
             child: const Text(
