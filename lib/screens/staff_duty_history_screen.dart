@@ -522,7 +522,7 @@ class _StaffDutyHistoryScreenState extends State<StaffDutyHistoryScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('سجل الموظفين والتقارير'),
-      backgroundColor: navy, foregroundColor: Colors.white),
+       foregroundColor: Colors.white),
     body: ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 28), children: [
       Container(padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
