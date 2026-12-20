@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -124,16 +125,14 @@ class _FixedInstructionsManagementScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF2F4F8),
-      appBar: AppBar(
-        title: const Text('إدارة التعليمات الثابتة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+      appBar: InternalScreenAppBar(
+        title: 'إدارة التعليمات الثابتة',
         actions: [
           IconButton(
             tooltip: 'حفظ التغييرات',
             onPressed: _saving || _loading ? null : _save,
             icon: _saving
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF183B5B)))
                 : const Icon(Icons.save_outlined),
           ),
         ],
