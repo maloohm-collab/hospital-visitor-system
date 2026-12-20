@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/internal_screen_app_bar.dart';
 
 /// Human review step between image extraction and the existing roster editor.
 class DutyRosterImportReviewScreen extends StatefulWidget {
@@ -257,11 +258,7 @@ class _DutyRosterImportReviewScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('مراجعة البيانات المستخرجة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
-      ),
+      appBar: const InternalScreenAppBar(title: 'مراجعة البيانات المستخرجة'),
       body: ListView(
         padding: const EdgeInsets.all(14),
         children: [

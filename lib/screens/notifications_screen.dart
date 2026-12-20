@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -291,7 +292,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: widget.embedded ? null : AppBar(title: Text(admin ? 'الإشعارات والملحوظات الإدارية' : 'الإشعارات')),
+    appBar: widget.embedded ? null : InternalScreenAppBar(title: admin ? 'الإشعارات والملحوظات الإدارية' : 'الإشعارات'),
     floatingActionButton: admin ? FloatingActionButton.extended(onPressed: compose, icon: const Icon(Icons.send_rounded),
       label: const Text('إشعار الوظائف اليومية'), backgroundColor: teal, foregroundColor: Colors.white) : null,
     body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -397,8 +398,7 @@ class NotificationDetailsScreen extends StatelessWidget {
     final priorityLabel = priority == 'urgent' ? 'عاجل' : priority == 'important' ? 'مهم' : 'عادي';
     return Scaffold(
       backgroundColor: const Color(0xFFF1F6FC),
-      appBar: AppBar(title: const Text('تفاصيل الإشعار'),
-        backgroundColor: const Color(0xFF123B63), foregroundColor: Colors.white),
+      appBar: const InternalScreenAppBar(title: 'تفاصيل الإشعار'),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

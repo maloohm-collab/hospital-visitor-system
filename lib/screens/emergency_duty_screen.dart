@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -510,7 +511,7 @@ class _EmergencyDutyScreenState extends State<EmergencyDutyScreen> {
     final sid = s['id'] as String;
     if (uid == null) return const Scaffold(body: Center(child: Text('يرجى تسجيل الدخول.')));
     return Scaffold(
-      appBar: AppBar(title: const Text('الطوارئ وتسليم المناوبة')),
+      appBar: const InternalScreenAppBar(title: 'الطوارئ وتسليم المناوبة'),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: db.collection('users').doc(uid).snapshots(),
         builder: (context, profileSnap) {

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/internal_screen_app_bar.dart';
 
 class StaffManagementScreen extends StatefulWidget {
   const StaffManagementScreen({super.key});
@@ -71,7 +72,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
     return Scaffold(
-      appBar: AppBar(title: const Text('إدارة الموظفين')),
+      appBar: const InternalScreenAppBar(title: 'إدارة الموظفين'),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _staffStream,
         builder: (context, snapshot) {
@@ -117,7 +118,15 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
 }
 
 class _StaffCard extends StatelessWidget {
-  const _StaffCard({required this.data, required this.role, required this.status, required this.tint, required this.onStatus, required this.onDelete, });
+  const _StaffCard({
+    required this.data,
+    required this.role,
+    required this.status,
+    required this.tint,
+    required this.onStatus,
+    required this.onDelete,
+  });
+
   final Map<String, dynamic> data;
   final String role, status;
   final Color tint;
@@ -149,75 +158,229 @@ class _StaffCard extends StatelessWidget {
     final statusValue = data['status'] as String? ?? '';
     final photo = data['photoURL'] as String? ?? '';
     final photoProvider = _photoProvider(photo);
-    return Card(
-      elevation: 2,
-      color: Colors.white,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: tint.withOpacity(.28), width: 1),
+    const navy = Color(0xFF082B55);
+    const muted = Color(0xFF637487);
+    const teal = Color(0xFF159B91);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE1EAF0)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D173653),
+            blurRadius: 14,
+            offset: Offset(0, 5),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF12B8B0).withOpacity(.35), width: 1.5),
-              ),
-              child: CircleAvatar(
-                radius: 29,
-                backgroundColor: const Color(0xFFEAF5F5),
-                backgroundImage: photoProvider,
-                child: photoProvider == null
-                    ? const Icon(Icons.person_rounded, color: Color(0xFF12B8B0), size: 30)
-                    : null,
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: teal.withOpacity(.28), width: 1.5),
+                  ),
+                  child: CircleAvatar(
+                    radius: 29,
+                    backgroundColor: const Color(0xFFEAF5F5),
+                    backgroundImage: photoProvider,
+                    child: photoProvider == null
+                        ? const Icon(Icons.person_rounded, color: teal, size: 30)
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          height: 1.3,
+                          fontWeight: FontWeight.w900,
+                          color: navy,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        role,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: tint.withOpacity(.09),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: tint.withOpacity(.18)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        status,
+                        style: TextStyle(
+                          color: tint,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w900, color: Color(0xFF082B55))),
-              const SizedBox(height: 3),
-              Text(role, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF526579))),
-            ])),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-              decoration: BoxDecoration(color: tint.withOpacity(.10), borderRadius: BorderRadius.circular(18)),
-              child: Text(status, style: TextStyle(color: tint, fontWeight: FontWeight.w800, fontSize: 12)),
-            ),
-          ]),
-          if (phone.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(children: [
-              const Icon(Icons.phone_outlined, size: 18, color: Color(0xFF12B8B0)),
-              const SizedBox(width: 8),
-              Expanded(child: Text('الهاتف: $phone',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF33485C)))),
-            ]),
-          ),
-          if (email.isNotEmpty) Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(children: [
-              const Icon(Icons.email_outlined, size: 17, color: Color(0xFF526579)),
-              const SizedBox(width: 8),
-              Expanded(child: Text(email, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF526579)))),
-            ]),
-          ),
-          if (roleValue != 'admin') ...[
-            const Divider(height: 22),
-            const SizedBox(height: 10),
-            Wrap(spacing: 7, runSpacing: 6, children: [
-              if (statusValue != 'active') OutlinedButton.icon(onPressed: () => onStatus('active'), icon: const Icon(Icons.check_circle_outline), label: const Text('إعادة تفعيل')),
-              if (statusValue != 'suspended') OutlinedButton.icon(onPressed: () => onStatus('suspended'), icon: const Icon(Icons.pause_circle_outline), label: const Text('تعليق')),
-              if (statusValue != 'blocked') OutlinedButton.icon(onPressed: () => onStatus('blocked'), icon: const Icon(Icons.block_outlined), label: const Text('حظر')),
-              TextButton.icon(onPressed: onDelete, icon: const Icon(Icons.delete_outline, color: Color(0xFFB42318)), label: const Text('حذف الملف', style: TextStyle(color: Color(0xFFB42318)))),
-            ]),
+            if (phone.isNotEmpty || email.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF6F9FC),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Column(
+                  children: [
+                    if (phone.isNotEmpty)
+                      Row(
+                        children: [
+                          const Icon(Icons.phone_rounded, size: 18, color: teal),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              phone,
+                              textDirection: TextDirection.ltr,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: navy,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'الهاتف',
+                            style: TextStyle(fontSize: 11, color: muted),
+                          ),
+                        ],
+                      ),
+                    if (phone.isNotEmpty && email.isNotEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Divider(height: 1, color: Color(0xFFE5EBF0)),
+                      ),
+                    if (email.isNotEmpty)
+                      Row(
+                        children: [
+                          const Icon(Icons.email_outlined, size: 18, color: muted),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              email,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (roleValue != 'admin') ...[
+              const SizedBox(height: 15),
+              const Divider(height: 1, color: Color(0xFFE8EDF1)),
+              const SizedBox(height: 13),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                runSpacing: 9,
+                spacing: 8,
+                children: [
+                  if (statusValue != 'active')
+                    OutlinedButton.icon(
+                      onPressed: () => onStatus('active'),
+                      icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                      label: const Text('إعادة تفعيل'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF27865B),
+                        side: const BorderSide(color: Color(0xFFB8DCCB)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      ),
+                    ),
+                  if (statusValue != 'suspended')
+                    OutlinedButton.icon(
+                      onPressed: () => onStatus('suspended'),
+                      icon: const Icon(Icons.pause_circle_outline_rounded, size: 18),
+                      label: const Text('تعليق'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF9A6700),
+                        side: const BorderSide(color: Color(0xFFE8D5A6)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      ),
+                    ),
+                  if (statusValue != 'blocked')
+                    OutlinedButton.icon(
+                      onPressed: () => onStatus('blocked'),
+                      icon: const Icon(Icons.block_rounded, size: 18),
+                      label: const Text('حظر'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFB42318),
+                        side: const BorderSide(color: Color(0xFFE8B9B5)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      ),
+                    ),
+                  TextButton.icon(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                    label: const Text('حذف الملف'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFB42318),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
     );
   }

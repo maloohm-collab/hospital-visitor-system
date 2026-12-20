@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../widgets/official_hospital_header.dart';
 
 class VisitorFormScreen extends StatefulWidget {
   const VisitorFormScreen({super.key});
@@ -83,17 +83,14 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('تسجيل حركة الزوار'),
-        elevation: 0,
-      ),
+      appBar: const InternalScreenAppBar(title: 'تسجيل حركة الزوار'),
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
             children: [
-              const OfficialHospitalHeader(),
+              _buildInstitutionHeader(),
               _buildPageIntro(),
               const SizedBox(height: 16),
               _buildActiveVisits(),
@@ -419,12 +416,53 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
     );
   }
 
+  Widget _buildInstitutionHeader() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _line),
+        boxShadow: const [
+          BoxShadow(color: Color(0x08082B55), blurRadius: 12, offset: Offset(0, 4)),
+        ],
+      ),
+      child: const Column(
+        children: [
+          Text(
+            'شركة الصخرة للخدمات والاستشارات الأمنية',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _navy,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Divider(height: 1, color: _line),
+          ),
+          Text(
+            'مستشفى الزرقاء الحكومي',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _muted,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPageIntro() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
       decoration: BoxDecoration(
         color: const Color(0xFFF4F7FB),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFDCE5ED)),
       ),
       child: Column(
@@ -432,8 +470,8 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
         children: [
           Center(
             child: Container(
-              width: 48,
-              height: 48,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: const Color(0xFFE5F3F3),
                 borderRadius: BorderRadius.circular(14),
@@ -451,7 +489,7 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Color(0xFF101820),
-              fontSize: 19,
+              fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
           ),

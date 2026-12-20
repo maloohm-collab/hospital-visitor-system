@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -249,14 +250,13 @@ class _TickerManagementScreenState extends State<TickerManagementScreen> {
     if (widget.userRole != 'admin') return const Scaffold(
       body: Center(child: Text('هذه الشاشة متاحة للإدارة فقط.')));
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إدارة ملاحظات الشريط الإخباري'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: InternalScreenAppBar(
+        title: 'إدارة ملاحظات الشريط الإخباري',
         actions: [
           IconButton(
             tooltip: 'إعدادات الشريط والألوان',
-            icon: const Icon(Icons.palette_outlined, color: Colors.white, size: 27),
+            icon: const Icon(Icons.palette_outlined, size: 25),
             onPressed: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => TickerSettingsScreen(userRole: widget.userRole),
             )),
@@ -264,7 +264,6 @@ class _TickerManagementScreenState extends State<TickerManagementScreen> {
           const SizedBox(width: 4),
         ],
       ),
-      backgroundColor: const Color(0xFFF2F4F8),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _notices, builder: (context, ns) {
           if (ns.hasError) return const Center(child: Text('تعذر تحميل ملاحظات الإدارة.'));

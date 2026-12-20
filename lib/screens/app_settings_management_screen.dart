@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'app_appearance_settings_screen.dart';
 import 'fixed_instructions_management_screen.dart';
@@ -12,11 +13,8 @@ class AppSettingsManagementScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إدارة إعدادات التطبيق'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
-      ),
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: const InternalScreenAppBar(title: 'إدارة إعدادات التطبيق'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
         children: [

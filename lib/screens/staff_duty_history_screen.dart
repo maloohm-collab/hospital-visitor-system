@@ -13,6 +13,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/duty_roster_catalog.dart';
+import '../widgets/internal_screen_app_bar.dart';
 
 class StaffDutyHistoryScreen extends StatefulWidget {
   const StaffDutyHistoryScreen({super.key});
@@ -28,6 +29,7 @@ class _StaffDutyHistoryScreenState extends State<StaffDutyHistoryScreen> {
   List<String> _employeeNames = [];
   DateTime _from = DateTime.now(), _to = DateTime.now();
   String _period = 'daily';
+  String _selectedShift = 'all';
   bool _loading = false;
   String? _error, _searchedName;
   List<_DutyEntry> _entries = [];
@@ -66,6 +68,32 @@ class _StaffDutyHistoryScreenState extends State<StaffDutyHistoryScreen> {
       // The built-in duty-roster names remain available if this optional
       // directory lookup is temporarily unavailable.
     }
+  }
+
+  List<String> get _availableEmployeeNames {
+    if (_selectedShift == 'all') return _employeeNames;
+    if (_selectedShift == 'clinic') {
+      return _prepareEmployeeNames(DutyRosterCatalog.clinicOfficers);
+    }
+    final roster = switch (_selectedShift) {
+      'A' => DutyRosterCatalog.shiftA,
+      'B' => DutyRosterCatalog.shiftB,
+      _ => DutyRosterCatalog.shiftC,
+    };
+    return _prepareEmployeeNames(roster.where((name) =>
+        !DutyRosterCatalog.isSupervisor(name) &&
+        !DutyRosterCatalog.isClinicOfficer(name)));
+  }
+
+  void _changeShift(String? value) {
+    if (value == null || value == _selectedShift) return;
+    setState(() {
+      _selectedShift = value;
+      _name.clear();
+      _entries = [];
+      _searchedName = null;
+      _error = null;
+    });
   }
 
   List<String> _prepareEmployeeNames(Iterable<String> names) {
@@ -521,8 +549,7 @@ class _StaffDutyHistoryScreenState extends State<StaffDutyHistoryScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('سجل الموظفين والتقارير'),
-      backgroundColor: navy, foregroundColor: Colors.white),
+    appBar: const InternalScreenAppBar(title: 'سجل الموظفين والتقارير'),
     body: ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 28), children: [
       Container(padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
@@ -535,14 +562,35 @@ class _StaffDutyHistoryScreenState extends State<StaffDutyHistoryScreen> {
           Expanded(child: Text('ابحث عن أي موظف لعرض سجل وظائفه ومواقعه وإجازاته اعتماداً على الكشوفات الرسمية.',
             style: TextStyle(color: Colors.white, height: 1.55, fontSize: 13))),
         ])),
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
+      const Text('فلترة موظفي الأمن حسب الشفت',
+        style: TextStyle(color: navy, fontSize: 15, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 7),
+      DropdownButtonFormField<String>(
+        value: _selectedShift,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          prefixIcon: Icon(Icons.filter_alt_outlined),
+          border: OutlineInputBorder(),
+          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        ),
+        items: const [
+          DropdownMenuItem(value: 'all', child: Text('جميع الموظفين')),
+          DropdownMenuItem(value: 'clinic', child: Text('موظفو العيادات')),
+          DropdownMenuItem(value: 'A', child: Text('موظفو الأمن • الشفت A • 08:00–16:00')),
+          DropdownMenuItem(value: 'B', child: Text('موظفو الأمن • الشفت B • 16:00–00:00')),
+          DropdownMenuItem(value: 'C', child: Text('موظفو الأمن • الشفت C • 00:00–08:00')),
+        ],
+        onChanged: _changeShift,
+      ),
+      const SizedBox(height: 14),
       const Text('اسم الموظف', style: TextStyle(color: navy, fontSize: 15, fontWeight: FontWeight.w800)),
       const SizedBox(height: 7),
       Autocomplete<String>(
         displayStringForOption: (name) => name,
         optionsBuilder: (value) {
           final query = _normalize(value.text);
-          final names = _employeeNames;
+          final names = _availableEmployeeNames;
           if (query.isEmpty) return names.take(12);
           final matches = names.where((name) {
             final normalized = _normalize(name);

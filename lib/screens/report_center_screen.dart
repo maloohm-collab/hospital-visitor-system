@@ -10,7 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:arabic_reshaper/arabic_reshaper.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
-import '../widgets/official_hospital_header.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import '../widgets/app_search_field.dart';
 import '../widgets/message_reactions.dart';
 
@@ -510,7 +510,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         context,
         MaterialPageRoute<void>(
           builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('معاينة التقرير')),
+            appBar: const InternalScreenAppBar(title: 'معاينة التقرير'),
             body: PdfPreview(
               canChangeOrientation: false,
               canChangePageFormat: false,
@@ -543,7 +543,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
           _message('تم حفظ نسخة PDF في الموقع الذي اخترته.');
         } else if (mounted) {
           await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('معاينة وطباعة PDF')),
+            appBar: const InternalScreenAppBar(title: 'معاينة وطباعة PDF'),
             body: PdfPreview(canChangeOrientation: false, canChangePageFormat: false,
               allowPrinting: true, allowSharing: true, build: (_) => file.readAsBytes()))));
         }
@@ -669,56 +669,11 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(admin ? 'التقارير المرفوعة للإدارة' : supervisor ? 'تقارير المناوبة' : 'تقاريري')),
+    appBar: InternalScreenAppBar(title: admin ? 'التقارير المرفوعة للإدارة' : supervisor ? 'تقارير المناوبة' : 'تقاريري'),
     floatingActionButton: admin ? null : FloatingActionButton.extended(
       onPressed: () => _compose(), icon: const Icon(Icons.note_add_rounded),
       label: const Text('تقرير جديد'), backgroundColor: teal, foregroundColor: Colors.white),
     body: Column(children: [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: OfficialHospitalHeader(),
-      ),
-      Container(
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        padding: const EdgeInsets.fromLTRB(18, 15, 18, 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFDCE5ED)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x080D1F35), blurRadius: 12, offset: Offset(0, 4)),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              admin
-                  ? 'التقارير المرفوعة للإدارة'
-                  : supervisor
-                      ? 'مراجعة تقارير المناوبة'
-                      : 'إدارة تقاريري',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: navy,
-                fontSize: 20,
-                height: 1.35,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              height: 2,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: teal,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-
-          ],
-        ),
-      ),
       Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _reportsStream,
         builder: (context, snapshot) {

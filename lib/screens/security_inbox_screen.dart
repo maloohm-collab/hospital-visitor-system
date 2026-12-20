@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import 'notifications_screen.dart';
 import 'staff_messages_screen.dart';
 
@@ -11,15 +12,12 @@ class SecurityInboxScreen extends StatelessWidget {
     length: 2,
     child: Scaffold(
       backgroundColor: const Color(0xFFF1F6FC),
-      appBar: AppBar(
-        title: const Text('الوارد والتنبيهات'),
-        backgroundColor: const Color(0xFF123B63),
-        foregroundColor: Colors.white,
-        centerTitle: true,
-        bottom: const TabBar(
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Color(0xFFE8CB84),
+      appBar: const InternalScreenAppBar(
+        title: 'الوارد والتنبيهات',
+        bottom: TabBar(
+          labelColor: Color(0xFF183B5B),
+          unselectedLabelColor: Color(0xFF718096),
+          indicatorColor: Color(0xFF183B5B),
           tabs: [
             Tab(icon: Icon(Icons.mark_email_unread_outlined), text: 'المراسلات'),
             Tab(icon: Icon(Icons.notifications_active_outlined), text: 'الإشعارات'),

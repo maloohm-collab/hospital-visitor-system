@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/ticker_settings.dart';
@@ -168,7 +169,8 @@ class _TickerSettingsScreenState extends State<TickerSettingsScreen> {
       return const Scaffold(body: Center(child: Text('هذه الشاشة متاحة للإدارة فقط.')));
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('إعدادات الشريط الإخباري')),
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: const InternalScreenAppBar(title: 'إعدادات الشريط الإخباري'),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(

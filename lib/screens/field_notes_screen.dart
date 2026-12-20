@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'dart:io';
 
 import 'package:arabic_reshaper/arabic_reshaper.dart';
@@ -86,9 +87,11 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(selectionMode
-        ? 'تم تحديد ${selectedNoteIds.length} ملاحظة'
-        : 'الملاحظات الميدانية'),
+    backgroundColor: const Color(0xFFF7F9FC),
+    appBar: InternalScreenAppBar(
+      title: selectionMode
+          ? 'تم تحديد ${selectedNoteIds.length} ملاحظة'
+          : 'الملاحظات الميدانية',
       actions: [
         if (canWrite)
           IconButton(
@@ -105,15 +108,35 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
             icon: const Icon(Icons.delete_outline),
             onPressed: selectedNoteIds.isEmpty ? null : _removeSelectedNotes,
           ),
-        if (admin) IconButton(icon: const Icon(Icons.library_books_outlined), tooltip: 'إدارة النماذج',
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FieldTemplateManager()))),
+        if (admin)
+          IconButton(
+            icon: const Icon(Icons.library_books_outlined),
+            tooltip: 'إدارة النماذج',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FieldTemplateManager()),
+            ),
+          ),
       ],
-      bottom: TabBar(controller: tabs, onTap: (_) => setState(() {
-        selectionMode = false;
-        selectedNoteIds.clear();
-      }), tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')])),
-    floatingActionButton: canWrite ? FloatingActionButton.extended(onPressed: compose,
-      icon: const Icon(Icons.note_add_outlined), label: const Text('ملاحظة جديدة')) : null,
+      bottom: TabBar(
+        controller: tabs,
+        onTap: (_) => setState(() {
+          selectionMode = false;
+          selectedNoteIds.clear();
+        }),
+        labelColor: const Color(0xFF183B5B),
+        unselectedLabelColor: const Color(0xFF78899A),
+        indicatorColor: const Color(0xFF3975A8),
+        tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')],
+      ),
+    ),
+    floatingActionButton: canWrite
+        ? FloatingActionButton.extended(
+            onPressed: compose,
+            icon: const Icon(Icons.note_add_outlined),
+            label: const Text('ملاحظة جديدة'),
+          )
+        : null,
     body: TabBarView(controller: tabs, children: [list(true), list(false)]),
   );
 
@@ -160,29 +183,105 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
             final canSelect=canWrite && selectionMode;
             final selected=selectedNoteIds.contains(d.id);
             final recipients=(v['recipientNames'] as List? ?? const []).join('، ');
-            final subtitle=(v['body'] ?? '').toString()+'\n'+
-              (incoming?'من: ':'إلى: ')+
-              (incoming?(v['senderName'] ?? '').toString():recipients);
+            final sender=(v['senderName'] ?? 'مستخدم').toString();
+            final createdAt=v['createdAt'];
+            final noteDate=createdAt is Timestamp
+                ? createdAt.toDate().toLocal()
+                : null;
+            final dateLabel=noteDate==null
+                ? 'التوقيت غير متوفر'
+                : DateFormat('yyyy/MM/dd  •  HH:mm').format(noteDate);
+            final otherParty=incoming ? 'من: $sender' : 'إلى: $recipients';
             return Card(
-              color: const Color(0xFF173B60),
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              color: Colors.white,
+              elevation: selected ? 2 : 0.8,
+              shadowColor: const Color(0xFF183B5B).withOpacity(0.08),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: selected
+                      ? const Color(0xFF16877F)
+                      : const Color(0xFFE1E7ED),
+                  width: selected ? 1.5 : 1,
+                ),
+              ),
               child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 leading: canSelect
                   ? Checkbox(
                       value:selected,
-                      activeColor:Colors.white,
-                      checkColor:const Color(0xFF173B60),
-                      side:const BorderSide(color:Colors.white70),
+                      activeColor:const Color(0xFF16877F),
+                      checkColor:Colors.white,
                       onChanged:(value)=>setState(() {
                         if(value==true){selectedNoteIds.add(d.id);}
                         else{selectedNoteIds.remove(d.id);}
                       }),
                     )
-                  : const Icon(Icons.assignment_outlined,color:Colors.white),
-                title:Text((v['title'] ?? 'ملاحظة ميدانية').toString(),
-                  style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
-                subtitle:Text(subtitle,maxLines:4,overflow:TextOverflow.ellipsis,
-                  style:const TextStyle(color:Colors.white,height:1.4)),
-                isThreeLine:true,
+                  : const CircleAvatar(
+                      backgroundColor: Color(0xFFEAF2F7),
+                      child: Icon(Icons.assignment_outlined,color:Color(0xFF244A68)),
+                    ),
+                title: Text((v['title'] ?? 'ملاحظة ميدانية').toString(),
+                  style: const TextStyle(
+                    color: Color(0xFF183B5B),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  )),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((v['body'] ?? '').toString(),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF465565),
+                          height: 1.5,
+                          fontSize: 14,
+                        )),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.person_outline, size: 16, color: Color(0xFF647789)),
+                          const SizedBox(width: 5),
+                          Expanded(child: Text(otherParty,
+                            style: const TextStyle(
+                              color: Color(0xFF526579),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ))),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1F5F8),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.access_time, size: 15, color: Color(0xFF16877F)),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${incoming ? 'تاريخ الوصول' : 'تاريخ الإرسال'}: $dateLabel',
+                              style: const TextStyle(
+                                color: Color(0xFF34495A),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                isThreeLine: true,
                 onLongPress:canWrite && !selectionMode
                   ?()=>setState((){selectionMode=true;selectedNoteIds.add(d.id);})
                   :null,
@@ -576,7 +675,7 @@ String _normalizeTemplateSearchText(String value) {
 class FieldTemplateManager extends StatelessWidget {
   const FieldTemplateManager({super.key});
   @override
-  Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('إدارة نماذج الملاحظات')),
+  Widget build(BuildContext context)=>Scaffold(backgroundColor:const Color(0xFFF7F9FC),appBar:const InternalScreenAppBar(title:'إدارة نماذج الملاحظات'),
     floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(context),icon:const Icon(Icons.add),label:const Text('إضافة نموذج')),
     body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('field_note_templates').orderBy('title').snapshots(),builder:(c,s){
       if(!s.hasData)return const Center(child:CircularProgressIndicator());
@@ -1045,7 +1144,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   @override
   Widget build(BuildContext context){
     final d=noteData;
-    return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[
+    return Scaffold(backgroundColor:const Color(0xFFF7F9FC),appBar:InternalScreenAppBar(title:'تفاصيل الملاحظة',actions:[
       if(widget.isAdmin) PopupMenuButton<String>(
         tooltip:'تصدير ومشاركة',
         onSelected:_exportAction,

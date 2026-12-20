@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../widgets/internal_screen_app_bar.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -277,7 +278,7 @@ class _DutyReportsScreenState extends State<DutyReportsScreen> {
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        appBar: AppBar(title: const Text('معاينة التقرير')),
+        appBar: const InternalScreenAppBar(title: 'معاينة التقرير'),
         body: PdfPreview(
           canChangeOrientation: false,
           canChangePageFormat: false,
@@ -483,8 +484,8 @@ class _DutyReportsScreenState extends State<DutyReportsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(supervisor ? 'إشراف المناوبة والتقارير'
-        : admin ? 'التقارير الواردة للإدارة' : 'تقارير موظف الأمن')),
+      appBar: InternalScreenAppBar(title: supervisor ? 'إشراف المناوبة والتقارير'
+        : admin ? 'التقارير الواردة للإدارة' : 'تقارير موظف الأمن'),
       floatingActionButton: admin ? null : FloatingActionButton.extended(
         onPressed: _createReport, backgroundColor: teal, foregroundColor: Colors.white,
         icon: const Icon(Icons.note_add_outlined),

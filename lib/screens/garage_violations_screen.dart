@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -142,9 +143,9 @@ class _GarageViolationsScreenState extends State<GarageViolationsScreen> {
   Widget build(BuildContext context) {
     final uid = _uid;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_canReview ? 'بلاغات مخالفات الكراجات' : 'ملاحظات ومخالفات السيارات'),
-        backgroundColor: _navy,
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: InternalScreenAppBar(
+        title: _canReview ? 'بلاغات مخالفات الكراجات' : 'ملاحظات ومخالفات السيارات',
       ),
       body: uid == null
           ? const Center(child: Text('يرجى تسجيل الدخول أولاً.'))

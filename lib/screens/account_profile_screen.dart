@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -666,13 +667,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
 
     return Scaffold(
       backgroundColor: pageBackground,
-      appBar: AppBar(
-        title: const Text('حسابي'),
-        centerTitle: true,
-        backgroundColor: pageBackground,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
+      appBar: const InternalScreenAppBar(title: 'حسابي'),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(

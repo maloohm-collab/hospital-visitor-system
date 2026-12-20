@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -110,12 +111,8 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
       return const Scaffold(body: Center(child: Text('يرجى تسجيل الدخول أولًا.')));
     }
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FA),
-      appBar: AppBar(
-        title: const Text('ملاحظات مواقع العمل الواردة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
-      ),
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: const InternalScreenAppBar(title: 'ملاحظات مواقع العمل الواردة'),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection('work_shift_notes')

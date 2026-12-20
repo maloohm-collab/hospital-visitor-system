@@ -3,9 +3,38 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../widgets/app_search_field.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'staff_messages_screen.dart';
+
+// Helpers خارج حالة الشاشة لضمان توفرهما بوضوح في جميع مواضع البحث.
+String _normalizeContactSearchText(String value) {
+  var normalized = value.toLowerCase().trim();
+  normalized = normalized
+      .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '')
+      .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ة', 'ه');
+
+  const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+  const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+  const westernDigits = '0123456789';
+  for (var i = 0; i < 10; i++) {
+    normalized = normalized
+        .replaceAll(arabicDigits[i], westernDigits[i])
+        .replaceAll(persianDigits[i], westernDigits[i]);
+  }
+  return normalized.replaceAll(RegExp(r'\s+'), ' ');
+}
+
+bool _matchesContactSearchText(String query, List<Object?> values) {
+  if (query.isEmpty) return true;
+  final searchableText = _normalizeContactSearchText(
+    values.where((value) => value != null).join(' '),
+  );
+  return query.split(' ').where((part) => part.isNotEmpty).every(
+        searchableText.contains,
+      );
+}
 
 /// دليل التواصل المباشر بين الموظفين النشطين.
 class DirectContactScreen extends StatefulWidget {
@@ -321,12 +350,42 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
+        toolbarHeight: 78,
+        backgroundColor: const Color(0xFFF7F9FC),
+        foregroundColor: const Color(0xFF183B5B),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         title: const Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text('تواصل مباشر', style: TextStyle(fontWeight: FontWeight.w900)),
             Text(
-              'دليل الاتصال بموظفي المستشفى',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              'تواصل مباشر',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF183B5B),
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: 3),
+            Text(
+              'موظفو شركة الصخرة للخدمات والاستشارات الأمنية',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF78899A),
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              'مستشفى الزرقاء الحكومي الجديد',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF78899A),
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -350,7 +409,7 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
               return const Center(child: CircularProgressIndicator());
             }
 
-            final query = normalizeSearchText(_searchController.text);
+            final query = _normalizeContactSearchText(_searchController.text);
             final staff = (snapshot.data?.docs ?? []).where((doc) {
               final data = doc.data();
               final role = (data['role'] ?? '').toString();
@@ -362,7 +421,7 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
                   ['admin', 'supervisor', 'security_officer'].contains(role) &&
                   matchesGroup &&
                   matchesShift &&
-                  matchesSearchText(query, [
+                  _matchesContactSearchText(query, [
                     data['displayName'],
                     data['phone'],
                     data['email'],

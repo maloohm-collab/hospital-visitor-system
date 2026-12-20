@@ -1,4 +1,5 @@
 
+import '../widgets/internal_screen_app_bar.dart';
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -271,8 +272,7 @@ class _SecurityDutyRostersScreenState extends State<SecurityDutyRostersScreen> {
     final pageTitle = widget.archive ? 'المناوبات السابقة' : 'مناوبات اليوم';
     return Scaffold(
       backgroundColor: page,
-      appBar: widget.embedded ? null : AppBar(title: Text(pageTitle, style: const TextStyle(fontWeight: FontWeight.w900)),
-        backgroundColor: navy, foregroundColor: Colors.white, centerTitle: true),
+      appBar: widget.embedded ? null : InternalScreenAppBar(title: pageTitle),
       body: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
         stream: db.collection('daily_duty_rosters').where('status',isEqualTo:'published').snapshots(),
         builder: (context, rosterSnap) {
@@ -517,8 +517,7 @@ class _SecurityDutyRosterPdfScreenState extends State<SecurityDutyRosterPdfScree
     final date=DateFormat('dd/MM/yyyy').format(actualDate);
     final time=DateFormat('HH:mm').format(widget.publishedAt);
     final hours=widget.shift=='A'?'08:00 – 16:00':widget.shift=='B'?'16:00 – 00:00':'00:00 – 08:00';
-    return Scaffold(backgroundColor:page,appBar:AppBar(title:Text('كشف المناوبة • شفت '+widget.shift,
-      style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),backgroundColor:navy,foregroundColor:Colors.white,centerTitle:true),
+    return Scaffold(backgroundColor:page,appBar: InternalScreenAppBar(title: 'كشف المناوبة • شفت ${widget.shift}'),
       body:Column(children:[
         Container(width:double.infinity,margin:const EdgeInsets.fromLTRB(12,12,12,10),padding:const EdgeInsets.all(15),
           decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF174A75),Color(0xFF087E78)],
@@ -561,15 +560,12 @@ class SecurityDutyRostersHubScreen extends StatelessWidget {
     length: 2,
     child: Scaffold(
       backgroundColor: const Color(0xFFF1F6FC),
-      appBar: AppBar(
-        title: const Text('كشوف المناوبات'),
-        backgroundColor: const Color(0xFF123B63),
-        foregroundColor: Colors.white,
-        centerTitle: true,
-        bottom: const TabBar(
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Color(0xFFE8CB84),
+      appBar: const InternalScreenAppBar(
+        title: 'كشوف المناوبات',
+        bottom: TabBar(
+          labelColor: Color(0xFF183B5B),
+          unselectedLabelColor: Color(0xFF718096),
+          indicatorColor: Color(0xFF183B5B),
           tabs: [
             Tab(icon: Icon(Icons.today_rounded), text: 'الحالية'),
             Tab(icon: Icon(Icons.archive_rounded), text: 'السابقة'),

@@ -18,6 +18,7 @@ import 'direct_contact_screen.dart';
 import 'package:flutter/material.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/dashboard_news_ticker.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import '../models/app_appearance_settings.dart';
 import 'account_profile_screen.dart';
 import 'staff_management_screen.dart';
@@ -484,7 +485,36 @@ class DashboardScreen extends StatelessWidget {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => _ActionCategoryScreen(category: category, actions: groupedActions),
+            builder: (_) {
+              // خدمات ضابط الأمن الأساسية تفتح مباشرة دون شاشة تصنيف وسيطة.
+              if (userRole == 'security_officer') {
+                if (category.title == 'التعليمات الثابتة') {
+                  return const FixedInstructionsScreen();
+                }
+                if (category.title == 'مباشرة العمل') {
+                  return const WorkLocationScreen(userRole: 'security_officer');
+                }
+                if (category.title == 'كشوف المناوبات') {
+                  return const SecurityDutyRostersHubScreen();
+                }
+                if (category.title == 'التقارير الرسمية') {
+                  return ReportCenterScreen(userRole: 'security_officer');
+                }
+              }
+              if (category.title == 'إدارة إعدادات التطبيق') {
+                return const AppSettingsManagementScreen();
+              }
+              if (category.title == 'جدول المناوبات') {
+                return DutyRosterScreen(userRole: 'admin');
+              }
+              if (category.title == 'الملاحظات الميدانية') {
+                return const FieldNotesScreen(userRole: 'admin');
+              }
+              if (category.title == 'التعليمات والمراسلات') {
+                return StaffMessagesScreen(userRole: userRole);
+              }
+              return _ActionCategoryScreen(category: category, actions: groupedActions);
+            },
           ),
         ),
       );
@@ -1023,10 +1053,12 @@ class _ActionCategoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FA),
-      appBar: AppBar(
-        title: Text(category.title),
-        backgroundColor: const Color(0xFF1B3555),
-      ),
+      appBar: category.title == 'المتابعة الميدانية' || category.title == 'إدارة الحسابات والموظفين' || category.title == 'التقارير والسجلات'
+          ? InternalScreenAppBar(title: category.title)
+          : AppBar(
+              title: Text(category.title),
+              backgroundColor: const Color(0xFF1B3555),
+            ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 18),
         children: [

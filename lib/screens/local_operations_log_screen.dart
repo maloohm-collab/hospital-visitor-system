@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../widgets/internal_screen_app_bar.dart';
 import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -564,8 +565,8 @@ class _LocalOperationsLogScreenState extends State<LocalOperationsLogScreen> {
       }
     }
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_title),
+      appBar: InternalScreenAppBar(
+        title: _title,
         actions: [
           IconButton(
             tooltip: 'إنشاء تقرير PDF ومشاركته',
