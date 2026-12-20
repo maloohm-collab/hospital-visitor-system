@@ -13,9 +13,9 @@ class SecurityInboxScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF1F6FC),
       appBar: AppBar(
         title: const Text('الوارد والتنبيهات'),
-        backgroundColor: const Color(0xFF123B63),
-        foregroundColor: Colors.white,
-        centerTitle: true,
+        
+        
+        
         bottom: const TabBar(
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
