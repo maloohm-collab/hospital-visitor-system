@@ -14,8 +14,8 @@ class AppSettingsManagementScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('إدارة إعدادات التطبيق'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+        
+        
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
