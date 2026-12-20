@@ -113,8 +113,8 @@ class _WorkSiteNotesInboxScreenState extends State<WorkSiteNotesInboxScreen> {
       backgroundColor: const Color(0xFFF3F6FA),
       appBar: AppBar(
         title: const Text('ملاحظات مواقع العمل الواردة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+        
+        
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
