@@ -17,8 +17,8 @@ class SecurityInboxScreen extends StatelessWidget {
         
         
         bottom: const TabBar(
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          labelColor: const Color(0xFF183B5B),
+          unselectedLabelColor: const Color(0xFF718096),
           indicatorColor: Color(0xFFE8CB84),
           tabs: [
             Tab(icon: Icon(Icons.mark_email_unread_outlined), text: 'المراسلات'),
