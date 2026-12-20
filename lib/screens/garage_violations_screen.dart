@@ -144,7 +144,7 @@ class _GarageViolationsScreenState extends State<GarageViolationsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_canReview ? 'بلاغات مخالفات الكراجات' : 'ملاحظات ومخالفات السيارات'),
-        backgroundColor: _navy,
+        
       ),
       body: uid == null
           ? const Center(child: Text('يرجى تسجيل الدخول أولاً.'))
