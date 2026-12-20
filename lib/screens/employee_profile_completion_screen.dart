@@ -86,8 +86,8 @@ class _EmployeeProfileCompletionScreenState extends State<EmployeeProfileComplet
         appBar: AppBar(
           automaticallyImplyLeading: false,
           title: const Text('استكمال ملف الموظف'),
-          backgroundColor: navy,
-          foregroundColor: Colors.white,
+          
+          
         ),
         body: SafeArea(
           child: Center(
