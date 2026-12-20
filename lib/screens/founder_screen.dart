@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/internal_screen_app_bar.dart';
 
 /// صفحة تعريف التطبيق والمؤسس لجميع أدوار المستخدمين.
 class FounderScreen extends StatelessWidget {
@@ -13,9 +14,8 @@ class FounderScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F7FB),
-      appBar: AppBar(
-        title: const Text('عن التطبيق والمؤسس'),
-        backgroundColor: navy,
+      appBar: const InternalScreenAppBar(
+        title: 'عن التطبيق والمؤسس',
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
