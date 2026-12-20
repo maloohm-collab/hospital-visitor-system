@@ -668,10 +668,10 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
       backgroundColor: pageBackground,
       appBar: AppBar(
         title: const Text('حسابي'),
-        centerTitle: true,
-        backgroundColor: pageBackground,
-        elevation: 0,
-        scrolledUnderElevation: 0,
+        
+        
+        
+        
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -690,7 +690,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                           children: [
                             CircleAvatar(
                               radius: 34,
-                              backgroundColor: const Color(0xFFE8EEF5),
+                              
                               backgroundImage: photoProvider,
                               child: photoProvider == null
                                   ? const Icon(Icons.person_rounded, size: 38, color: _navy)
@@ -1019,7 +1019,7 @@ class _AccountProfileScreenState extends State<AccountProfileScreen> {
                     icon: const Icon(Icons.logout_rounded),
                     label: const Text('تسجيل الخروج من الحساب'),
                     style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFB42318),
+                      
                       textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
