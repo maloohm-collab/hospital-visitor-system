@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import '../widgets/official_hospital_header.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:arabic_reshaper/arabic_reshaper.dart';
@@ -27,7 +28,7 @@ class VisitorReportsScreen extends StatelessWidget {
     if (userRole == 'security_officer') query = query.where('createdBy', isEqualTo: user.uid);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('التقارير والإحصاءات')),
+      appBar: const InternalScreenAppBar(title: 'التقارير والإحصاءات'),
       body: SafeArea(
         child: Column(
           children: [
