@@ -484,7 +484,9 @@ class DashboardScreen extends StatelessWidget {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => _ActionCategoryScreen(category: category, actions: groupedActions),
+            builder: (_) => category.title == 'إدارة إعدادات التطبيق'
+                ? const AppSettingsManagementScreen()
+                : _ActionCategoryScreen(category: category, actions: groupedActions),
           ),
         ),
       );
