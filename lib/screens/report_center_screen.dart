@@ -510,7 +510,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         context,
         MaterialPageRoute<void>(
           builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('معاينة التقرير')),
+            appBar: const InternalScreenAppBar(title: 'معاينة التقرير'),
             body: PdfPreview(
               canChangeOrientation: false,
               canChangePageFormat: false,
@@ -543,7 +543,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
           _message('تم حفظ نسخة PDF في الموقع الذي اخترته.');
         } else if (mounted) {
           await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('معاينة وطباعة PDF')),
+            appBar: const InternalScreenAppBar(title: 'معاينة وطباعة PDF'),
             body: PdfPreview(canChangeOrientation: false, canChangePageFormat: false,
               allowPrinting: true, allowSharing: true, build: (_) => file.readAsBytes()))));
         }
