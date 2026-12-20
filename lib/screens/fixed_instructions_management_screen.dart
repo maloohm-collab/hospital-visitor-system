@@ -126,8 +126,8 @@ class _FixedInstructionsManagementScreenState
       backgroundColor: const Color(0xFFF2F4F8),
       appBar: AppBar(
         title: const Text('إدارة التعليمات الثابتة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+        
+        
         actions: [
           IconButton(
             tooltip: 'حفظ التغييرات',
