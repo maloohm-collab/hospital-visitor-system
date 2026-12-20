@@ -15,7 +15,7 @@ class FounderScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF3F7FB),
       appBar: AppBar(
         title: const Text('عن التطبيق والمؤسس'),
-        backgroundColor: navy,
+        
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
