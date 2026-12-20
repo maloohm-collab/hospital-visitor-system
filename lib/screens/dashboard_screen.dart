@@ -1025,7 +1025,6 @@ class _ActionCategoryScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF3F6FA),
       appBar: AppBar(
         title: Text(category.title),
-        backgroundColor: const Color(0xFF1B3555),
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 18),
