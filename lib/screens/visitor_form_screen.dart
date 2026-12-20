@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -83,10 +84,7 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('تسجيل حركة الزوار'),
-        elevation: 0,
-      ),
+      appBar: const InternalScreenAppBar(title: 'تسجيل حركة الزوار'),
       body: SafeArea(
         child: Form(
           key: _formKey,
