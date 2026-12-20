@@ -495,6 +495,9 @@ class DashboardScreen extends StatelessWidget {
               if (category.title == 'الملاحظات الميدانية') {
                 return const FieldNotesScreen(userRole: 'admin');
               }
+              if (category.title == 'التعليمات والمراسلات') {
+                return StaffMessagesScreen(userRole: userRole);
+              }
               return _ActionCategoryScreen(category: category, actions: groupedActions);
             },
           ),
