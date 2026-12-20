@@ -291,7 +291,7 @@ class _WorkSiteNotesScreenState extends State<WorkSiteNotesScreen> {
   Widget build(BuildContext context) {
     if(uid.isEmpty) return const Scaffold(body:Center(child:Text('يرجى تسجيل الدخول أولًا.')));
     return Scaffold(
-      appBar:AppBar(title:const Text('ملاحظات مواقع العمل'),backgroundColor:navy,foregroundColor:Colors.white),
+      appBar:AppBar(title:const Text('ملاحظات مواقع العمل')),
       body:StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
         stream:db.collection('active_work_shifts').doc(uid).snapshots(),
         builder:(context,pointer) {
