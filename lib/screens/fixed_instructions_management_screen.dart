@@ -124,7 +124,7 @@ class _FixedInstructionsManagementScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F4F8),
+      backgroundColor: const Color(0xFFF7F9FC),
       appBar: InternalScreenAppBar(
         title: 'إدارة التعليمات الثابتة',
         actions: [
