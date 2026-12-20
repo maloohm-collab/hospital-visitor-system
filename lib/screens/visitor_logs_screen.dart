@@ -306,7 +306,7 @@ class _VisitorLogsScreenState extends State<VisitorLogsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        centerTitle: true,
+        
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
