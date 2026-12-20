@@ -61,7 +61,7 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
           .replaceAll(arabicDigits[i], westernDigits[i])
           .replaceAll(persianDigits[i], westernDigits[i]);
     }
-    return normalized.replaceAll(RegExp(r'\\s+'), ' ');
+    return normalized.replaceAll(RegExp(r'\s+'), ' ');
   }
 
   bool matchesSearchText(String query, List<Object?> values) {
