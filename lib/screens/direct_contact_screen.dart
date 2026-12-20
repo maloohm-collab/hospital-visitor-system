@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../widgets/app_search_field.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'staff_messages_screen.dart';
 
@@ -321,12 +320,42 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
+        toolbarHeight: 78,
+        backgroundColor: const Color(0xFFF7F9FC),
+        foregroundColor: const Color(0xFF183B5B),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         title: const Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text('تواصل مباشر', style: TextStyle(fontWeight: FontWeight.w900)),
             Text(
-              'دليل الاتصال بموظفي المستشفى',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              'تواصل مباشر',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF183B5B),
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: 3),
+            Text(
+              'موظفو شركة الصخرة للخدمات والاستشارات الأمنية',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF78899A),
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            Text(
+              'مستشفى الزرقاء الحكومي الجديد',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF78899A),
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
