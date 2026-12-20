@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -555,15 +556,15 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
       return DefaultTabController(
         length: 2,
         child: Scaffold(
-          appBar: AppBar(
-            title: const Text('مواقع الضباط والملاحظات'),
+          backgroundColor: const Color(0xFFF7F9FC),
+          appBar: InternalScreenAppBar(
+            title: 'مواقع الضباط والملاحظات',
             bottom: const TabBar(
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white,
-              indicatorColor: Colors.white,
+              labelColor: Color(0xFF183B5B),
+              unselectedLabelColor: Color(0xFF78899A),
+              indicatorColor: Color(0xFF3975A8),
               labelStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-              unselectedLabelStyle:
-                  TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               tabs: [
                 Tab(icon: Icon(Icons.location_on_outlined), text: 'المباشرات الحالية'),
                 Tab(icon: Icon(Icons.sticky_note_2_outlined), text: 'الملاحظات الواردة'),
@@ -575,7 +576,8 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('مباشرة العمل')),
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: const InternalScreenAppBar(title: 'مباشرة العمل'),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: db.collection('active_work_shifts').doc(uid).snapshots(),
         builder: (context, pointerSnap) {
