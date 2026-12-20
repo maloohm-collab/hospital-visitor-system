@@ -272,7 +272,7 @@ class _SecurityDutyRostersScreenState extends State<SecurityDutyRostersScreen> {
     return Scaffold(
       backgroundColor: page,
       appBar: widget.embedded ? null : AppBar(title: Text(pageTitle, style: const TextStyle(fontWeight: FontWeight.w900)),
-        backgroundColor: navy, foregroundColor: Colors.white, centerTitle: true),
+         foregroundColor: Colors.white, ,
       body: StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(
         stream: db.collection('daily_duty_rosters').where('status',isEqualTo:'published').snapshots(),
         builder: (context, rosterSnap) {
@@ -518,7 +518,7 @@ class _SecurityDutyRosterPdfScreenState extends State<SecurityDutyRosterPdfScree
     final time=DateFormat('HH:mm').format(widget.publishedAt);
     final hours=widget.shift=='A'?'08:00 – 16:00':widget.shift=='B'?'16:00 – 00:00':'00:00 – 08:00';
     return Scaffold(backgroundColor:page,appBar:AppBar(title:Text('كشف المناوبة • شفت '+widget.shift,
-      style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),backgroundColor:navy,foregroundColor:Colors.white,centerTitle:true),
+      style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),foregroundColor:Colors.white,,
       body:Column(children:[
         Container(width:double.infinity,margin:const EdgeInsets.fromLTRB(12,12,12,10),padding:const EdgeInsets.all(15),
           decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF174A75),Color(0xFF087E78)],
@@ -563,9 +563,9 @@ class SecurityDutyRostersHubScreen extends StatelessWidget {
       backgroundColor: const Color(0xFFF1F6FC),
       appBar: AppBar(
         title: const Text('كشوف المناوبات'),
-        backgroundColor: const Color(0xFF123B63),
-        foregroundColor: Colors.white,
-        centerTitle: true,
+        
+        
+        
         bottom: const TabBar(
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
