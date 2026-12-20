@@ -558,9 +558,9 @@ class _WorkLocationScreenState extends State<WorkLocationScreen> {
           appBar: AppBar(
             title: const Text('مواقع الضباط والملاحظات'),
             bottom: const TabBar(
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white,
-              indicatorColor: Colors.white,
+              labelColor: const Color(0xFF183B5B),
+              unselectedLabelColor: const Color(0xFF718096),
+              indicatorColor: const Color(0xFFC49A48),
               labelStyle: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               unselectedLabelStyle:
                   TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
