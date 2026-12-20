@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'dart:io';
 
 import 'package:arabic_reshaper/arabic_reshaper.dart';
@@ -86,9 +87,11 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(selectionMode
-        ? 'تم تحديد ${selectedNoteIds.length} ملاحظة'
-        : 'الملاحظات الميدانية'),
+    backgroundColor: const Color(0xFFF7F9FC),
+    appBar: InternalScreenAppBar(
+      title: selectionMode
+          ? 'تم تحديد ${selectedNoteIds.length} ملاحظة'
+          : 'الملاحظات الميدانية',
       actions: [
         if (canWrite)
           IconButton(
@@ -105,15 +108,35 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
             icon: const Icon(Icons.delete_outline),
             onPressed: selectedNoteIds.isEmpty ? null : _removeSelectedNotes,
           ),
-        if (admin) IconButton(icon: const Icon(Icons.library_books_outlined), tooltip: 'إدارة النماذج',
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FieldTemplateManager()))),
+        if (admin)
+          IconButton(
+            icon: const Icon(Icons.library_books_outlined),
+            tooltip: 'إدارة النماذج',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FieldTemplateManager()),
+            ),
+          ),
       ],
-      bottom: TabBar(controller: tabs, onTap: (_) => setState(() {
-        selectionMode = false;
-        selectedNoteIds.clear();
-      }), tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')])),
-    floatingActionButton: canWrite ? FloatingActionButton.extended(onPressed: compose,
-      icon: const Icon(Icons.note_add_outlined), label: const Text('ملاحظة جديدة')) : null,
+      bottom: TabBar(
+        controller: tabs,
+        onTap: (_) => setState(() {
+          selectionMode = false;
+          selectedNoteIds.clear();
+        }),
+        labelColor: const Color(0xFF183B5B),
+        unselectedLabelColor: const Color(0xFF78899A),
+        indicatorColor: const Color(0xFF3975A8),
+        tabs: const [Tab(text: 'الواردة'), Tab(text: 'المرسلة')],
+      ),
+    ),
+    floatingActionButton: canWrite
+        ? FloatingActionButton.extended(
+            onPressed: compose,
+            icon: const Icon(Icons.note_add_outlined),
+            label: const Text('ملاحظة جديدة'),
+          )
+        : null,
     body: TabBarView(controller: tabs, children: [list(true), list(false)]),
   );
 
@@ -576,7 +599,7 @@ String _normalizeTemplateSearchText(String value) {
 class FieldTemplateManager extends StatelessWidget {
   const FieldTemplateManager({super.key});
   @override
-  Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('إدارة نماذج الملاحظات')),
+  Widget build(BuildContext context)=>Scaffold(backgroundColor:const Color(0xFFF7F9FC),appBar:const InternalScreenAppBar(title:'إدارة نماذج الملاحظات'),
     floatingActionButton:FloatingActionButton.extended(onPressed:()=>edit(context),icon:const Icon(Icons.add),label:const Text('إضافة نموذج')),
     body:StreamBuilder<QuerySnapshot<Map<String,dynamic>>>(stream:FirebaseFirestore.instance.collection('field_note_templates').orderBy('title').snapshots(),builder:(c,s){
       if(!s.hasData)return const Center(child:CircularProgressIndicator());
@@ -1045,7 +1068,7 @@ class _FieldNoteDetailState extends State<FieldNoteDetail>{
   @override
   Widget build(BuildContext context){
     final d=noteData;
-    return Scaffold(appBar:AppBar(title:const Text('تفاصيل الملاحظة'),actions:[
+    return Scaffold(backgroundColor:const Color(0xFFF7F9FC),appBar:InternalScreenAppBar(title:'تفاصيل الملاحظة',actions:[
       if(widget.isAdmin) PopupMenuButton<String>(
         tooltip:'تصدير ومشاركة',
         onSelected:_exportAction,
