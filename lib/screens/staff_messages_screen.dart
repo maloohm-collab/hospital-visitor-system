@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/message_reactions.dart';
+import '../widgets/internal_screen_app_bar.dart';
 
 class StaffMessagesScreen extends StatefulWidget {
   const StaffMessagesScreen({super.key, required this.userRole, this.initialMessageId, this.initialRecipientUid, this.openComposerOnStart = false, this.embedded = false});
@@ -1840,11 +1841,7 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: widget.embedded ? null : AppBar(title: const Text('المراسلات والتنبيهات'),
-      actions: [
-        IconButton(tooltip: 'معلومة حول الحذف التلقائي', onPressed: archiveSettings, icon: const Icon(Icons.settings_outlined)),
-        IconButton(tooltip: 'إخفاء كل الأرشيف', onPressed: hideAllArchive, icon: const Icon(Icons.delete_sweep_outlined)),
-      ]),
+    appBar: widget.embedded ? null : const InternalScreenAppBar(title: 'المراسلات والتنبيهات'),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: compose, backgroundColor: teal, foregroundColor: Colors.white,
       icon: const Icon(Icons.edit_notifications), label: Text(widget.userRole == 'security_officer' ? 'إرسال بلاغ' : 'إرسال ملاحظة')),
