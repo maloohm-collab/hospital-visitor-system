@@ -244,10 +244,44 @@ class _AuthScreenState extends State<AuthScreen> {
         _message('لم تعيّن رمزًا سريعًا لهذا الحساب على هذا الجهاز. سجّل بالبريد ثم عيّن الرمز من حسابي.');
         return;
       }
-      if (savedPin != pin) {
-        _message('رمز الدخول غير صحيح.');
+      final attemptsKey = 'hospital_visitor_pin_failed_attempts_${user.uid}';
+      final lockUntilKey = 'hospital_visitor_pin_locked_until_${user.uid}';
+      final now = DateTime.now();
+      final lockUntilValue = await _secureStorage.read(key: lockUntilKey);
+      final lockUntilMillis = int.tryParse(lockUntilValue ?? '');
+      if (lockUntilMillis != null && lockUntilMillis > now.millisecondsSinceEpoch) {
+        final remaining = Duration(milliseconds: lockUntilMillis - now.millisecondsSinceEpoch);
+        final seconds = remaining.inSeconds + (remaining.inMilliseconds % 1000 == 0 ? 0 : 1);
+        _message('تم إيقاف محاولة الدخول مؤقتًا. حاول بعد $seconds ثانية.');
         return;
       }
+      if (savedPin != pin) {
+        final attempts = (int.tryParse(
+                  await _secureStorage.read(key: attemptsKey) ?? '0',
+                ) ??
+                0) +
+            1;
+        await _secureStorage.write(key: attemptsKey, value: attempts.toString());
+        final lockDuration = attempts >= 15
+            ? const Duration(minutes: 15)
+            : attempts >= 10
+                ? const Duration(minutes: 5)
+                : attempts >= 5
+                    ? const Duration(minutes: 1)
+                    : Duration.zero;
+        if (lockDuration > Duration.zero) {
+          final until = now.add(lockDuration).millisecondsSinceEpoch;
+          await _secureStorage.write(key: lockUntilKey, value: until.toString());
+          _message(
+            'تم إيقاف الدخول بالرمز مؤقتًا لمدة ${lockDuration.inMinutes} دقيقة بسبب تكرار المحاولات الخاطئة.',
+          );
+        } else {
+          _message('رمز الدخول غير صحيح. تبقت ${5 - attempts} محاولات قبل الإيقاف المؤقت.');
+        }
+        return;
+      }
+      await _secureStorage.delete(key: attemptsKey);
+      await _secureStorage.delete(key: lockUntilKey);
       final profile = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
       final data = profile.data();
       final role = data?['role'] as String?;
