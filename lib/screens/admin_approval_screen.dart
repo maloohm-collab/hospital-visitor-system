@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/internal_screen_app_bar.dart';
 
 class AdminApprovalScreen extends StatefulWidget {
   const AdminApprovalScreen({super.key});
@@ -188,8 +189,8 @@ class _AdminApprovalScreenState extends State<AdminApprovalScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('مراجعة طلبات الحسابات'),
+      appBar: InternalScreenAppBar(
+        title: 'مراجعة طلبات الحسابات',
         actions: [
           IconButton(
             tooltip: 'تحديث الطلبات',
