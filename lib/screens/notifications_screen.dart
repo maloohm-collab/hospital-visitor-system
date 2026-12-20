@@ -398,7 +398,7 @@ class NotificationDetailsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFF1F6FC),
       appBar: AppBar(title: const Text('تفاصيل الإشعار'),
-        backgroundColor: const Color(0xFF123B63), foregroundColor: Colors.white),
+         foregroundColor: Colors.white),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
