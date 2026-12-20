@@ -85,7 +85,7 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('تسجيل حركة الزوار'),
-        elevation: 0,
+        
       ),
       body: SafeArea(
         child: Form(
