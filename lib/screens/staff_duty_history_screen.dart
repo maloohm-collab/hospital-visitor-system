@@ -72,6 +72,9 @@ class _StaffDutyHistoryScreenState extends State<StaffDutyHistoryScreen> {
 
   List<String> get _availableEmployeeNames {
     if (_selectedShift == 'all') return _employeeNames;
+    if (_selectedShift == 'clinic') {
+      return _prepareEmployeeNames(DutyRosterCatalog.clinicOfficers);
+    }
     final roster = switch (_selectedShift) {
       'A' => DutyRosterCatalog.shiftA,
       'B' => DutyRosterCatalog.shiftB,
@@ -572,10 +575,11 @@ class _StaffDutyHistoryScreenState extends State<StaffDutyHistoryScreen> {
           contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         ),
         items: const [
-          DropdownMenuItem(value: 'all', child: Text('كل الموظفين')),
-          DropdownMenuItem(value: 'A', child: Text('الشفت A • 08:00–16:00')),
-          DropdownMenuItem(value: 'B', child: Text('الشفت B • 16:00–00:00')),
-          DropdownMenuItem(value: 'C', child: Text('الشفت C • 00:00–08:00')),
+          DropdownMenuItem(value: 'all', child: Text('جميع الموظفين')),
+          DropdownMenuItem(value: 'clinic', child: Text('موظفو العيادات')),
+          DropdownMenuItem(value: 'A', child: Text('موظفو الأمن • الشفت A • 08:00–16:00')),
+          DropdownMenuItem(value: 'B', child: Text('موظفو الأمن • الشفت B • 16:00–00:00')),
+          DropdownMenuItem(value: 'C', child: Text('موظفو الأمن • الشفت C • 00:00–08:00')),
         ],
         onChanged: _changeShift,
       ),
