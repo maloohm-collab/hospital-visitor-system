@@ -45,8 +45,8 @@ class InternalScreenAppBar extends StatelessWidget implements PreferredSizeWidge
         textAlign: TextAlign.center,
         style: const TextStyle(
           color: _navy,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
