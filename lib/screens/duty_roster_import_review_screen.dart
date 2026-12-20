@@ -259,8 +259,8 @@ class _DutyRosterImportReviewScreenState
     return Scaffold(
       appBar: AppBar(
         title: const Text('مراجعة البيانات المستخرجة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+        
+        
       ),
       body: ListView(
         padding: const EdgeInsets.all(14),
