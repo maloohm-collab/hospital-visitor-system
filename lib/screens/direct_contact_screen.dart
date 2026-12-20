@@ -44,6 +44,36 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
     super.dispose();
   }
 
+  // توحيد النص العربي والأرقام لتكون نتائج البحث متسامحة مع اختلاف الكتابة.
+  String normalizeSearchText(String value) {
+    var normalized = value.toLowerCase().trim();
+    normalized = normalized
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '')
+        .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه');
+
+    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+    const persianDigits = '۰۱۲۳۴۵۶۷۸۹';
+    const westernDigits = '0123456789';
+    for (var i = 0; i < 10; i++) {
+      normalized = normalized
+          .replaceAll(arabicDigits[i], westernDigits[i])
+          .replaceAll(persianDigits[i], westernDigits[i]);
+    }
+    return normalized.replaceAll(RegExp(r'\\s+'), ' ');
+  }
+
+  bool matchesSearchText(String query, List<Object?> values) {
+    if (query.isEmpty) return true;
+    final searchableText = normalizeSearchText(
+      values.where((value) => value != null).join(' '),
+    );
+    return query.split(' ').where((part) => part.isNotEmpty).every(
+          searchableText.contains,
+        );
+  }
+
   String _roleLabel(String role) {
     switch (role) {
       case 'admin':
