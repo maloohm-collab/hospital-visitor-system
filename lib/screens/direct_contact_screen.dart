@@ -21,6 +21,14 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
   final FocusNode _searchFocusNode = FocusNode();
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _staffStream;
 
+  String _selectedGroup = 'all';
+  String _selectedShift = 'all';
+
+  static const _navy = Color(0xFF082B55);
+  static const _teal = Color(0xFF12B8B0);
+  static const _muted = Color(0xFF64788C);
+  static const _line = Color(0xFFE3EAF1);
+
   @override
   void initState() {
     super.initState();
@@ -36,9 +44,6 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
     _searchFocusNode.dispose();
     super.dispose();
   }
-
-  static const _navy = Color(0xFF082B55);
-  static const _teal = Color(0xFF12B8B0);
 
   String _roleLabel(String role) {
     switch (role) {
@@ -61,9 +66,9 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
     if (digits.startsWith('00')) digits = digits.substring(2);
     // أرقام الأردن المحلية: 07xxxxxxxx تتحول إلى 9627xxxxxxxx.
     if (digits.startsWith('0') && digits.length == 10) {
-      digits = '962${digits.substring(1)}';
+      digits = '962' + digits.substring(1);
     } else if (digits.startsWith('7') && digits.length == 9) {
-      digits = '962$digits';
+      digits = '962' + digits;
     }
     if (digits.length < 8 || digits.length > 15) return null;
     return digits;
@@ -106,6 +111,210 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  ImageProvider<Object>? _photoProvider(String photo) {
+    if (photo.startsWith('data:image/')) {
+      final comma = photo.indexOf(',');
+      if (comma > 0) {
+        try {
+          return MemoryImage(base64Decode(photo.substring(comma + 1)));
+        } catch (_) {
+          return null;
+        }
+      }
+    } else if (photo.startsWith('http://') || photo.startsWith('https://')) {
+      return NetworkImage(photo);
+    } else if (photo.startsWith('/') && File(photo).existsSync()) {
+      return FileImage(File(photo));
+    }
+    return null;
+  }
+
+  Widget _filterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : _muted,
+        fontSize: 11,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+      ),
+      selectedColor: _navy,
+      backgroundColor: const Color(0xFFF1F5F9),
+      side: BorderSide(color: selected ? _navy : _line),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 0),
+    );
+  }
+
+  Widget _actionButton({
+    required String tooltip,
+    required IconData icon,
+    required Color foreground,
+    required VoidCallback? onPressed,
+  }) {
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: IconButton.filledTonal(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        style: IconButton.styleFrom(
+          foregroundColor: foreground,
+          backgroundColor: foreground.withValues(alpha: 0.10),
+          disabledForegroundColor: const Color(0xFFADB8C3),
+          disabledBackgroundColor: const Color(0xFFF1F3F5),
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(36, 36),
+          maximumSize: const Size(36, 36),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    );
+  }
+
+  Widget _staffTile(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    final name = (data['displayName'] ?? '').toString().trim();
+    final role = (data['role'] ?? '').toString();
+    final phone = (data['phone'] ?? '').toString().trim();
+    final shift = (data['currentShift'] ?? '').toString().trim();
+    final photo = (data['photoURL'] ?? '').toString().trim();
+    final photoProvider = _photoProvider(photo);
+    final hasPhone = phone.replaceAll(RegExp(r'\D'), '').length >= 8;
+    final shownName = name.isEmpty ? 'موظف بدون اسم' : name;
+    final shiftLabel = shift.isEmpty ? 'الشفت غير محدد' : 'الشفت ' + shift;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsetsDirectional.fromSTEB(9, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: _line),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 29,
+            backgroundColor: const Color(0xFFEAF0F6),
+            backgroundImage: photoProvider,
+            child: photoProvider == null
+                ? Icon(
+                    role == 'admin'
+                        ? Icons.admin_panel_settings_rounded
+                        : role == 'supervisor'
+                            ? Icons.supervisor_account_rounded
+                            : Icons.security_rounded,
+                    color: _teal,
+                    size: 27,
+                  )
+                : null,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  shownName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _roleLabel(role),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: _muted, fontSize: 10),
+                      ),
+                    ),
+                    if (role != 'admin') ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(Icons.circle, size: 3, color: Color(0xFF9AA8B6)),
+                      ),
+                      Flexible(
+                        child: Text(
+                          shiftLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: _muted, fontSize: 10),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  phone.isEmpty ? 'لا يوجد رقم هاتف' : phone,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    color: hasPhone ? const Color(0xFF40566B) : const Color(0xFFB45A52),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 5),
+          _actionButton(
+            tooltip: 'اتصال',
+            icon: Icons.call_rounded,
+            foreground: const Color(0xFF16865B),
+            onPressed: hasPhone ? () => _openPhone(context, phone) : null,
+          ),
+          const SizedBox(width: 5),
+          _actionButton(
+            tooltip: 'واتساب',
+            icon: Icons.chat_rounded,
+            foreground: const Color(0xFF218C55),
+            onPressed: hasPhone ? () => _openWhatsApp(context, phone) : null,
+          ),
+          if (widget.userRole == 'admin') ...[
+            const SizedBox(width: 5),
+            _actionButton(
+              tooltip: 'رسالة داخلية',
+              icon: Icons.send_rounded,
+              foreground: _navy,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => StaffMessagesScreen(
+                      userRole: widget.userRole,
+                      openComposerOnStart: true,
+                      initialRecipientUid: doc.id,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
@@ -115,8 +324,10 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
         title: const Column(
           children: [
             Text('تواصل مباشر', style: TextStyle(fontWeight: FontWeight.w900)),
-            Text('دليل الاتصال بموظفي المستشفى',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            Text(
+              'دليل الاتصال بموظفي المستشفى',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+            ),
           ],
         ),
       ),
@@ -138,14 +349,26 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
+
             final query = normalizeSearchText(_searchController.text);
             final staff = (snapshot.data?.docs ?? []).where((doc) {
               final data = doc.data();
+              final role = (data['role'] ?? '').toString();
+              final shift = (data['currentShift'] ?? '').toString().trim().toUpperCase();
+              final matchesGroup = _selectedGroup == 'all' || role == 'supervisor';
+              final matchesShift = _selectedShift == 'all' || shift == _selectedShift;
               return doc.id != currentUid &&
                   data['status'] == 'active' &&
-                  ['admin', 'supervisor', 'security_officer']
-                      .contains(data['role']) &&
-                  matchesSearchText(query, [data['displayName'], data['phone'], data['email'], data['role']]);
+                  ['admin', 'supervisor', 'security_officer'].contains(role) &&
+                  matchesGroup &&
+                  matchesShift &&
+                  matchesSearchText(query, [
+                    data['displayName'],
+                    data['phone'],
+                    data['email'],
+                    data['role'],
+                    data['currentShift'],
+                  ]);
             }).toList()
               ..sort((a, b) {
                 final aName = (a.data()['displayName'] ?? '').toString();
@@ -153,241 +376,132 @@ class _DirectContactScreenState extends State<DirectContactScreen> {
                 return aName.compareTo(bName);
               });
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            return Column(
               children: [
-                const SizedBox(height: 2),
-                TextField(
-                  controller: _searchController,
-                  focusNode: _searchFocusNode,
-                  textInputAction: TextInputAction.search,
-                  style: const TextStyle(color: Color(0xFF173653), fontSize: 15),
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'ابحث بالاسم أو رقم الهاتف أو البريد الإلكتروني...',
-                    hintStyle: const TextStyle(color: Color(0xFF65788A), fontSize: 13),
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _searchController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'مسح البحث',
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {});
-                            },
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        textInputAction: TextInputAction.search,
+                        style: const TextStyle(color: _navy, fontSize: 13),
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'ابحث بالاسم أو رقم الهاتف...',
+                          hintStyle: const TextStyle(color: _muted, fontSize: 12),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                          prefixIconColor: _muted,
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'مسح البحث',
+                                  icon: const Icon(Icons.close_rounded, size: 18),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() {});
+                                  },
+                                ),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                          filled: true,
+                          fillColor: const Color(0xFFF5F7FA),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: _line),
                           ),
-                    filled: true,
-                    fillColor: const Color(0xFFF4F7FB),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFDCE5ED)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFDCE5ED)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (staff.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Column(
-                      children: [
-                        Icon(Icons.contacts_outlined, size: 46, color: Colors.blueGrey),
-                        SizedBox(height: 12),
-                        Text('لا يوجد موظفون نشطون آخرون في الدليل.'),
-                      ],
-                    ),
-                  )
-                else
-                  ...staff.map((doc) {
-                    final data = doc.data();
-                    final name = (data['displayName'] ?? '').toString().trim();
-                    final role = (data['role'] ?? '').toString();
-                    final phone = (data['phone'] ?? '').toString().trim();
-                    final shownName = name.isEmpty ? 'موظف بدون اسم' : name;
-                    final hasPhone = phone.replaceAll(RegExp(r'\D'), '').length >= 8;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 11),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(17),
-                        border: Border.all(color: const Color(0xFFDCE5ED)),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x08000000),
-                            blurRadius: 8,
-                            offset: Offset(0, 3),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: _line),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: _teal, width: 1.3),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      Row(
+                        children: [
+                          const Text('عرض:', style: TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
+                          const SizedBox(width: 7),
+                          _filterChip(
+                            label: 'جميع الموظفين',
+                            selected: _selectedGroup == 'all',
+                            onTap: () => setState(() => _selectedGroup = 'all'),
+                          ),
+                          const SizedBox(width: 5),
+                          _filterChip(
+                            label: 'جميع المشرفين',
+                            selected: _selectedGroup == 'supervisors',
+                            onTap: () => setState(() => _selectedGroup = 'supervisors'),
                           ),
                         ],
                       ),
-                      child: Column(
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Builder(builder: (context) {
-                                final photo = (data['photoURL'] ?? '').toString().trim();
-                                ImageProvider<Object>? photoProvider;
-                                if (photo.startsWith('data:image/')) {
-                                  final comma = photo.indexOf(',');
-                                  if (comma > 0) {
-                                    try {
-                                      photoProvider = MemoryImage(
-                                        base64Decode(photo.substring(comma + 1)),
-                                      );
-                                    } catch (_) {
-                                      photoProvider = null;
-                                    }
-                                  }
-                                } else if (photo.startsWith('http://') || photo.startsWith('https://')) {
-                                  photoProvider = NetworkImage(photo);
-                                } else if (photo.startsWith('/') && File(photo).existsSync()) {
-                                  photoProvider = FileImage(File(photo));
-                                }
-                                return CircleAvatar(
-                                  radius: 25,
-                                  backgroundColor: const Color(0xFFEAF5F5),
-                                  backgroundImage: photoProvider,
-                                  child: photoProvider == null
-                                      ? Icon(
-                                          role == 'admin'
-                                              ? Icons.admin_panel_settings_rounded
-                                              : role == 'supervisor'
-                                                  ? Icons.supervisor_account_rounded
-                                                  : Icons.security_rounded,
-                                          color: _teal,
-                                          size: 25,
-                                        )
-                                      : null,
-                                );
-                              }),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      shownName,
-                                      style: const TextStyle(
-                                        color: _navy,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _roleLabel(role),
-                                      style: const TextStyle(
-                                        color: Color(0xFF526579),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                          const Text('الشفت:', style: TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w700)),
+                          const SizedBox(width: 7),
+                          _filterChip(
+                            label: 'الكل',
+                            selected: _selectedShift == 'all',
+                            onTap: () => setState(() => _selectedShift = 'all'),
                           ),
-                          const SizedBox(height: 12),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 11,
-                              vertical: 10,
+                          const SizedBox(width: 5),
+                          ...['A', 'B', 'C'].map(
+                            (shift) => Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 5),
+                              child: _filterChip(
+                                label: shift,
+                                selected: _selectedShift == shift,
+                                onTap: () => setState(() => _selectedShift = shift),
+                              ),
                             ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF4F7FB),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Text('الموظفون', style: TextStyle(color: _navy, fontSize: 12, fontWeight: FontWeight.w800)),
+                          const Spacer(),
+                          Text(staff.length.toString() + ' نتيجة', style: const TextStyle(color: _muted, fontSize: 10)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: staff.isEmpty
+                      ? const Center(
+                          child: Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.phone_rounded,
-                                    size: 18, color: _teal),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    phone.isEmpty ? 'لم يضف رقم الهاتف بعد' : phone,
-                                    textDirection: TextDirection.ltr,
-                                    textAlign: TextAlign.start,
-                                    style: TextStyle(
-                                      color: hasPhone
-                                          ? _navy
-                                          : const Color(0xFFB42318),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
+                                Icon(Icons.contacts_outlined, size: 40, color: Colors.blueGrey),
+                                SizedBox(height: 9),
+                                Text('لا توجد نتائج مطابقة.', style: TextStyle(color: _muted, fontSize: 13)),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: hasPhone
-                                      ? () => _openPhone(context, phone)
-                                      : null,
-                                  icon: const Icon(Icons.call_rounded),
-                                  label: const Text('اتصال'),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: _teal,
-                                    minimumSize: const Size(0, 44),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: FilledButton.icon(
-                                  onPressed: hasPhone
-                                      ? () => _openWhatsApp(context, phone)
-                                      : null,
-                                  icon: const Icon(Icons.chat_rounded),
-                                  label: const Text('واتساب'),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF218C55),
-                                    minimumSize: const Size(0, 44),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (widget.userRole == 'admin') ...[
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.icon(
-                                onPressed: () {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => StaffMessagesScreen(
-                                        userRole: widget.userRole,
-                                        openComposerOnStart: true,
-                                        initialRecipientUid: doc.id,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.send_rounded),
-                                label: const Text('رسالة داخلية'),
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: _navy,
-                                  minimumSize: const Size(0, 44),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  }),
-                const SizedBox(height: 8),
-                const Text(
-                  'لإضافة رقمك أو تحديثه، افتح «حسابي» واحفظ رقم هاتف صحيحًا.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFF526579), fontSize: 12),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(12, 3, 12, 12),
+                          itemCount: staff.length,
+                          itemBuilder: (context, index) => _staffTile(staff[index]),
+                        ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(10, 2, 10, 7),
+                  child: Text(
+                    'لتحديث رقم هاتفك، افتح «حسابي».',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFF8795A3), fontSize: 10),
+                  ),
                 ),
               ],
             );
