@@ -1851,16 +1851,16 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
     body: Column(children: [
       Container(
         width: double.infinity,
-        color: navy,
+        color: const Color(0xFFF7F9FC),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Row(children: [
           Expanded(child: TabBar(
             controller: tabs,
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white,
+            labelColor: const Color(0xFF183B5B),
+            unselectedLabelColor: const Color(0xFF718096),
             labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
             unselectedLabelStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            indicatorColor: const Color(0xFFE8CB84),
+            indicatorColor: const Color(0xFFC49A48),
             indicatorWeight: 3,
             tabs: const [Tab(text: 'الوارد'), Tab(text: 'الصادر'), Tab(text: 'الأرشيف')],
           )),
