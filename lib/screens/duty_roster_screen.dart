@@ -1624,8 +1624,8 @@ class _DutyRosterScreenState extends State<DutyRosterScreen>
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('جدول المناوبات والوظائف', style: TextStyle(fontWeight: FontWeight.w700)),
-      backgroundColor: navy,
-      foregroundColor: Colors.white,
+      
+      
     ),
     body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
       stream: db.collection('daily_duty_rosters').doc(keyDay).snapshots(),
