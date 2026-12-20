@@ -18,6 +18,7 @@ import 'direct_contact_screen.dart';
 import 'package:flutter/material.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/dashboard_news_ticker.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import '../models/app_appearance_settings.dart';
 import 'account_profile_screen.dart';
 import 'staff_management_screen.dart';
@@ -1031,10 +1032,12 @@ class _ActionCategoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FA),
-      appBar: AppBar(
-        title: Text(category.title),
-        backgroundColor: const Color(0xFF1B3555),
-      ),
+      appBar: category.title == 'المتابعة الميدانية'
+          ? const InternalScreenAppBar(title: 'المتابعة الميدانية')
+          : AppBar(
+              title: Text(category.title),
+              backgroundColor: const Color(0xFF1B3555),
+            ),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 18),
         children: [
