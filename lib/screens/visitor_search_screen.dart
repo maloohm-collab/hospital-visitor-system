@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -24,7 +25,7 @@ class _VisitorSearchScreenState extends State<VisitorSearchScreen> {
     if (widget.userRole == 'security_officer') query = query.where('createdBy', isEqualTo: user.uid);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('البحث عن زيارة')),
+      appBar: const InternalScreenAppBar(title: 'البحث عن زيارة'),
       body: SafeArea(child: Column(children: [
         Padding(
           padding: const EdgeInsets.all(16),
