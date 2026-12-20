@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/internal_screen_app_bar.dart';
 
 class StaffManagementScreen extends StatefulWidget {
   const StaffManagementScreen({super.key});
@@ -71,7 +72,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
     return Scaffold(
-      appBar: AppBar(title: const Text('إدارة الموظفين')),
+      appBar: const InternalScreenAppBar(title: 'إدارة الموظفين'),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _staffStream,
         builder: (context, snapshot) {
