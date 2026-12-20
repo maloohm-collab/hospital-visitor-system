@@ -419,7 +419,7 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
   Widget _buildInstitutionHeader() {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -428,49 +428,28 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
           BoxShadow(color: Color(0x08082B55), blurRadius: 12, offset: Offset(0, 4)),
         ],
       ),
-      child: Column(
+      child: const Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5F4),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.local_hospital_rounded, color: _teal, size: 22),
-              ),
-              const SizedBox(width: 11),
-              const Flexible(
-                child: Text(
-                  'مستشفى الزرقاء الحكومي',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _navy, fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-              ),
-            ],
+          Text(
+            'شركة الصخرة للخدمات والاستشارات الأمنية',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _navy,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 11),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
             child: Divider(height: 1, color: _line),
           ),
-          const Text(
-            'الصخرة للخدمات والاستشارات الأمنية',
+          Text(
+            'مستشفى الزرقاء الحكومي',
             textAlign: TextAlign.center,
-            style: TextStyle(color: _muted, fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 5),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF7F6),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'Rock',
-              style: TextStyle(color: _navy, fontSize: 11, letterSpacing: 1.3, fontWeight: FontWeight.w900),
+            style: TextStyle(
+              color: _muted,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
