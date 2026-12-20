@@ -48,7 +48,7 @@ class FounderScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          _section(_section(
+          _section(
             icon: Icons.info_outline_rounded,
             title: 'نبذة عن التطبيق',
             child: const Text(
