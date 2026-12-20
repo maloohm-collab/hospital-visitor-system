@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -305,23 +306,8 @@ class _VisitorLogsScreenState extends State<VisitorLogsScreen> {
         : _floors[_selectedFloorId!];
 
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              'سجل الزيارات',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-            Text(
-              'التصنيف حسب الطابق والقسم',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
+      appBar: InternalScreenAppBar(
+        title: 'سجل الزيارات',
         actions: [
           if (_selectedFloorId != null)
             IconButton(
