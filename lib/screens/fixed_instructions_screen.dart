@@ -12,8 +12,8 @@ class FixedInstructionsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('التعليمات الثابتة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+        
+        
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
