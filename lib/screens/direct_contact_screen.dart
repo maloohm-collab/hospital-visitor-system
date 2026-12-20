@@ -23,7 +23,7 @@ String _normalizeContactSearchText(String value) {
         .replaceAll(arabicDigits[i], westernDigits[i])
         .replaceAll(persianDigits[i], westernDigits[i]);
   }
-  return normalized.replaceAll(RegExp(r'\\s+'), ' ');
+  return normalized.replaceAll(RegExp(r'\s+'), ' ');
 }
 
 bool _matchesContactSearchText(String query, List<Object?> values) {
