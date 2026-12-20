@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../models/app_appearance_settings.dart';
@@ -117,7 +118,8 @@ class _AppAppearanceSettingsScreenState extends State<AppAppearanceSettingsScree
       return const Scaffold(body: Center(child: Text('هذه الشاشة متاحة لمدير الموقع فقط.')));
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('إدارة مظهر التطبيق')),
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: const InternalScreenAppBar(title: 'إدارة مظهر التطبيق'),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
