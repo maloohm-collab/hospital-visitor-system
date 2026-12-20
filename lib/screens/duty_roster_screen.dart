@@ -19,6 +19,7 @@ import '../data/duty_roster_catalog.dart';
 import '../data/fixed_instructions.dart';
 import '../services/duty_roster_name_matcher.dart';
 import '../widgets/app_search_field.dart';
+import '../widgets/internal_screen_app_bar.dart';
 import '../services/duty_roster_image_import_service.dart';
 import 'duty_roster_import_review_screen.dart';
 
@@ -1622,10 +1623,8 @@ class _DutyRosterScreenState extends State<DutyRosterScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('جدول المناوبات والوظائف', style: TextStyle(fontWeight: FontWeight.w700)),
-      backgroundColor: navy,
-      foregroundColor: Colors.white,
+    appBar: const InternalScreenAppBar(
+      title: 'جدول المناوبات والوظائف',
     ),
     body: StreamBuilder<DocumentSnapshot<Map<String,dynamic>>>(
       stream: db.collection('daily_duty_rosters').doc(keyDay).snapshots(),
