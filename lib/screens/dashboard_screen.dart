@@ -1038,7 +1038,7 @@ class _ActionCategoryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FA),
-      appBar: category.title == 'المتابعة الميدانية' || category.title == 'إدارة الحسابات والموظفين'
+      appBar: category.title == 'المتابعة الميدانية' || category.title == 'إدارة الحسابات والموظفين' || category.title == 'التقارير والسجلات'
           ? InternalScreenAppBar(title: category.title)
           : AppBar(
               title: Text(category.title),
