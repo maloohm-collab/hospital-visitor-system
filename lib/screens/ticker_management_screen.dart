@@ -251,12 +251,12 @@ class _TickerManagementScreenState extends State<TickerManagementScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('إدارة ملاحظات الشريط الإخباري'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
+        
+        
         actions: [
           IconButton(
             tooltip: 'إعدادات الشريط والألوان',
-            icon: const Icon(Icons.palette_outlined, color: Colors.white, size: 27),
+            icon: const Icon(Icons.palette_outlined, size: 27),
             onPressed: () => Navigator.push(context, MaterialPageRoute(
               builder: (_) => TickerSettingsScreen(userRole: widget.userRole),
             )),
