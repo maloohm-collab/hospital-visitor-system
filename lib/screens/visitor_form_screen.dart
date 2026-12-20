@@ -3,7 +3,6 @@ import '../widgets/internal_screen_app_bar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../widgets/official_hospital_header.dart';
 
 class VisitorFormScreen extends StatefulWidget {
   const VisitorFormScreen({super.key});
@@ -91,7 +90,7 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
             children: [
-              const OfficialHospitalHeader(),
+              _buildInstitutionHeader(),
               _buildPageIntro(),
               const SizedBox(height: 16),
               _buildActiveVisits(),
@@ -417,12 +416,74 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
     );
   }
 
+  Widget _buildInstitutionHeader() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _line),
+        boxShadow: const [
+          BoxShadow(color: Color(0x08082B55), blurRadius: 12, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5F4),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.local_hospital_rounded, color: _teal, size: 22),
+              ),
+              const SizedBox(width: 11),
+              const Flexible(
+                child: Text(
+                  'مستشفى الزرقاء الحكومي',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _navy, fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 11),
+            child: Divider(height: 1, color: _line),
+          ),
+          const Text(
+            'الصخرة للخدمات والاستشارات الأمنية',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _muted, fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 5),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF7F6),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              'Rock',
+              style: TextStyle(color: _navy, fontSize: 11, letterSpacing: 1.3, fontWeight: FontWeight.w900),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPageIntro() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
       decoration: BoxDecoration(
         color: const Color(0xFFF4F7FB),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFDCE5ED)),
       ),
       child: Column(
@@ -430,8 +491,8 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
         children: [
           Center(
             child: Container(
-              width: 48,
-              height: 48,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: const Color(0xFFE5F3F3),
                 borderRadius: BorderRadius.circular(14),
@@ -449,7 +510,7 @@ class _VisitorFormScreenState extends State<VisitorFormScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Color(0xFF101820),
-              fontSize: 19,
+              fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
           ),
