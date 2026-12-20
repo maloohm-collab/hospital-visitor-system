@@ -1,3 +1,4 @@
+import '../widgets/internal_screen_app_bar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../data/fixed_instructions.dart';
@@ -10,11 +11,8 @@ class FixedInstructionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('التعليمات الثابتة'),
-        backgroundColor: navy,
-        foregroundColor: Colors.white,
-      ),
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: const InternalScreenAppBar(title: 'التعليمات الثابتة'),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection('app_settings')
