@@ -484,9 +484,15 @@ class DashboardScreen extends StatelessWidget {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => category.title == 'إدارة إعدادات التطبيق'
-                ? const AppSettingsManagementScreen()
-                : _ActionCategoryScreen(category: category, actions: groupedActions),
+            builder: (_) {
+              if (category.title == 'إدارة إعدادات التطبيق') {
+                return const AppSettingsManagementScreen();
+              }
+              if (category.title == 'جدول المناوبات') {
+                return DutyRosterScreen(userRole: 'admin');
+              }
+              return _ActionCategoryScreen(category: category, actions: groupedActions);
+            },
           ),
         ),
       );
