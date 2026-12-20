@@ -47,29 +47,15 @@ class FounderScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 17),
                 const Text(
-                  'نظام زوار مستشفى الزرقاء الحكومي',
+                  'شركة الصخرة للخدمات والاستشارات الأمنية',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white, fontSize: 21, height: 1.45, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 7),
                 const Text(
-                  'Hospital Visitor Management System',
+                  'مستشفى الزرقاء الحكومي الجديد',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFE2F2F8), fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 15),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: const Text(
-                    'الصخرة للخدمات والاستشارات الأمنية',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800),
-                  ),
+                  style: TextStyle(color: Color(0xFFE2F2F8), fontSize: 14, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
