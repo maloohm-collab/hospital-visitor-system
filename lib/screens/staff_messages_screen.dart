@@ -1865,9 +1865,9 @@ class _StaffMessagesScreenState extends State<StaffMessagesScreen> with SingleTi
             tabs: const [Tab(text: 'الوارد'), Tab(text: 'الصادر'), Tab(text: 'الأرشيف')],
           )),
           IconButton(tooltip: 'إعدادات الأرشيف', onPressed: archiveSettings,
-            icon: const Icon(Icons.settings_outlined, color: Colors.white)),
+            icon: const Icon(Icons.settings_outlined, color: Color(0xFF183B5B))),
           IconButton(tooltip: 'إخفاء كل الأرشيف', onPressed: hideAllArchive,
-            icon: const Icon(Icons.delete_sweep_outlined, color: Colors.white)),
+            icon: const Icon(Icons.delete_sweep_outlined, color: Color(0xFF183B5B))),
         ]),
       ),
       Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 4), child: TextField(
