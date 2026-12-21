@@ -148,7 +148,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     'updatedAt': now});
                 }
                 if (ctx.mounted) Navigator.pop(sheet);
-                _message(doc == null ? 'تم إرسال التقرير إلى الجهة المحددة' : 'تم تحديث التقرير');
+                _message(doc != null ? 'تم تحديث التقرير' : supervisor && destination == 'internal' ? 'تم حفظ التقرير الداخلي' : 'تم إرسال التقرير إلى الجهة المحددة');
               } on FirebaseException catch (e) {
                 refresh(() => busy = false);
                 _message(e.code == 'permission-denied' ? 'قواعد الأمان لا تسمح بهذه العملية؛ يجب نشر قواعد Firestore الجديدة.' : 'تعذر الحفظ (${e.code})');
@@ -157,7 +157,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 _message('تعذر حفظ التقرير. تحقق من الاتصال.');
               }
             }, icon: const Icon(Icons.save_rounded),
-              label: Text(busy ? 'جارٍ الحفظ...' : doc == null ? 'إرسال التقرير' : 'حفظ التعديل'),
+              label: Text(busy ? 'جارٍ الحفظ...' : doc != null ? 'حفظ التعديل' : supervisor && destination == 'internal' ? 'حفظ التقرير الداخلي' : 'إرسال التقرير'),
               style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white)),
           ],
         ))),
