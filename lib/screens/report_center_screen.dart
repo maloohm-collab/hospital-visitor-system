@@ -327,6 +327,18 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         // Keep the explicit unavailable label; never substitute the report author.
       }
     }
+    final destinationLabel = switch (d['destination']) {
+      'admin' => 'الإدارة',
+      'supervisor' => 'المشرفون',
+      _ => 'داخلي',
+    };
+    final statusLabel = switch (d['status']) {
+      'submitted' => 'بانتظار المراجعة',
+      'forwarded' => 'مرفوع للإدارة',
+      'acknowledged' => 'تم تأكيد الاستلام',
+      'saved' => 'محفوظ داخلياً',
+      _ => 'غير محدد',
+    };
     final supervisorName = d['createdByRole'] == 'supervisor'
         ? senderName
         : reviewerName;
@@ -385,6 +397,12 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
                     pw.Text(_shapeArabic('نوع التقرير: $typeLabel'),
+                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
+                    pw.SizedBox(height: 5),
+                    pw.Text(_shapeArabic('جهة التقرير: $destinationLabel'),
+                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
+                    pw.SizedBox(height: 5),
+                    pw.Text(_shapeArabic('حالة التقرير: $statusLabel'),
                       style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('الأولوية: $priorityLabel'),
