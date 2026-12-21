@@ -106,7 +106,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     final employee = TextEditingController(text: old['employeeName'] as String? ?? '');
     String type = old['type'] as String? ?? (supervisor ? 'shift_summary' : 'security_incident');
     String priority = old['priority'] as String? ?? 'normal';
-    String destination = old['destination'] as String? ?? (supervisor ? 'internal' : 'supervisor');
+    String destination = old['recipientUid'] != null ? 'specific_supervisor' : (old['destination'] as String? ?? (supervisor ? 'internal' : 'supervisor'));
     String? selectedSupervisor = old['recipientUid'] as String?;
     final supervisorsFuture = FirebaseFirestore.instance.collection('users')
         .where('role', isEqualTo: 'supervisor')
@@ -186,6 +186,10 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
             const SizedBox(height: 16),
             FilledButton.icon(onPressed: busy ? null : () async {
               if (!key.currentState!.validate() || user == null) return;
+              if (destination == 'specific_supervisor' && selectedSupervisor == null) {
+                _message('اختر المشرف المستلم أولاً');
+                return;
+              }
               refresh(() => busy = true);
               try {
                 final ref = doc?.reference ?? FirebaseFirestore.instance.collection('duty_reports').doc();
@@ -246,7 +250,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   // to them; supervisors can remove submitted supervisor reports and their own eligible reports.
   bool _canDelete(Map<String, dynamic> d) {
     if (admin) {
-      return d['destination'] == 'admin' &&
+      return (d['destination'] == 'admin' || d['destination'] == 'all') &&
           (d['status'] == 'forwarded' || d['status'] == 'acknowledged');
     }
     if (supervisor) {
