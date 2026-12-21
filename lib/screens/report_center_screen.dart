@@ -148,7 +148,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     'updatedAt': now});
                 }
                 if (ctx.mounted) Navigator.pop(sheet);
-                _message(doc == null ? 'تم حفظ التقرير' : 'تم تحديث التقرير');
+                _message(doc == null ? 'تم إرسال التقرير إلى الجهة المحددة' : 'تم تحديث التقرير');
               } on FirebaseException catch (e) {
                 refresh(() => busy = false);
                 _message(e.code == 'permission-denied' ? 'قواعد الأمان لا تسمح بهذه العملية؛ يجب نشر قواعد Firestore الجديدة.' : 'تعذر الحفظ (${e.code})');
@@ -157,7 +157,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 _message('تعذر حفظ التقرير. تحقق من الاتصال.');
               }
             }, icon: const Icon(Icons.save_rounded),
-              label: Text(busy ? 'جارٍ الحفظ...' : 'حفظ التقرير'),
+              label: Text(busy ? 'جارٍ الحفظ...' : doc == null ? 'إرسال التقرير' : 'حفظ التعديل'),
               style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white)),
           ],
         ))),
@@ -351,7 +351,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     _shapeArabic('مستشفى الزرقاء الحكومي'),
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
-                      font: bold, fontSize: 20, color: PdfColors.black,
+                      font: bold, fontSize: 24, color: PdfColors.black,
                     ),
                   ),
                   pw.SizedBox(height: 3),
@@ -371,7 +371,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 _shapeArabic(d['title'] as String? ?? 'تقرير المناوبة'),
                 textAlign: pw.TextAlign.right,
                 style: pw.TextStyle(
-                  font: bold, fontSize: 15, color: PdfColors.black,
+                  font: bold, fontSize: 19, color: PdfColors.black,
                 ),
               ),
               pw.SizedBox(height: 16),
@@ -385,23 +385,23 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
                     pw.Text(_shapeArabic('نوع التقرير: $typeLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('الأولوية: $priorityLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('التاريخ والوقت: ${DateFormat('yyyy/MM/dd  HH:mm').format(ts)}'),
-                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('كاتب التقرير: $senderName — $senderRole'),
-                      style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: bold, fontSize: 16, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone'] ?? 'غير مسجل'}'),
                       style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.black)),
                     if ((d['employeeName'] as String? ?? '').trim().isNotEmpty) ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني بالتقرير: ${d['employeeName']}'),
-                        style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
+                        style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
                     ] else ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني: لم يُحدد في التقرير'),
@@ -415,7 +415,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
               pw.SizedBox(height: 7),
               pw.Text(_shapeArabic(d['body'] as String? ?? ''),
-                style: pw.TextStyle(font: regular, fontSize: 12, lineSpacing: 4, color: PdfColors.black)),
+                style: pw.TextStyle(font: regular, fontSize: 14, lineSpacing: 5, color: PdfColors.black)),
               pw.SizedBox(height: 18),
               pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
                 style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
@@ -789,18 +789,18 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                         d['title'] as String? ?? 'تقرير',
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w900, color: navy),
+                        style: const TextStyle(fontSize: 20, height: 1.4, fontWeight: FontWeight.w800, color: navy),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'كاتب التقرير: ${senderName.isNotEmpty ? senderName : (d['createdByEmail'] as String? ?? 'الاسم غير متاح')}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF173653)),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF173653)),
                       ),
                       Text(
                         d['createdByRole'] == 'supervisor' ? 'صفة الكاتب: مشرف' : 'صفة الكاتب: ضابط أمن',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF526579), fontWeight: FontWeight.w600),
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF526579), fontWeight: FontWeight.w600),
                       ),
                       if ((d['employeeName'] as String? ?? '').trim().isNotEmpty)
                         Padding(
@@ -826,11 +826,11 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     d['body'] as String? ?? '',
                     maxLines: 5,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, height: 1.75, color: Color(0xFF172B45), fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 17, height: 1.8, color: Color(0xFF172B45), fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'الحالة: $status',
+                    'الجهة: ${d['destination'] == 'admin' ? 'الإدارة' : 'المشرفون'}  •  الحالة: $status',
                     style: const TextStyle(fontWeight: FontWeight.w800, color: navy),
                   ),
                   const SizedBox(height: 6),
