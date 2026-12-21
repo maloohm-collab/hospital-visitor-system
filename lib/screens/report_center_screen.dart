@@ -39,8 +39,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   Query<Map<String, dynamic>> _query() {
     Query<Map<String, dynamic>> q = FirebaseFirestore.instance.collection('duty_reports');
     if (admin) {
-      q = q.where('destination', isEqualTo: 'admin')
-          .where('status', whereIn: ['forwarded', 'acknowledged']);
+      q = q.where('status', whereIn: ['forwarded', 'acknowledged']);
     } else if (!supervisor) {
       q = q.where('createdBy', isEqualTo: user?.uid);
     } else {
@@ -60,6 +59,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     required String reportId,
     required String recipientRole,
     required String reportTitle,
+    String? recipientUid,
   }) async {
     final sender = user;
     if (sender == null) return;
@@ -70,7 +70,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
           .where('status', isEqualTo: 'active')
           .get();
       for (final recipient in recipients.docs) {
-        if (recipient.id == sender.uid) continue;
+        if (recipient.id == sender.uid || (recipientUid != null && recipient.id != recipientUid)) continue;
         final notification = db.collection('notifications').doc();
         await notification.set({
           'notificationId': notification.id,
@@ -106,7 +106,11 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     final employee = TextEditingController(text: old['employeeName'] as String? ?? '');
     String type = old['type'] as String? ?? (supervisor ? 'shift_summary' : 'security_incident');
     String priority = old['priority'] as String? ?? 'normal';
-    String destination = old['destination'] as String? ?? 'internal';
+    String destination = old['destination'] as String? ?? (supervisor ? 'internal' : 'supervisor');
+    String? selectedSupervisor = old['recipientUid'] as String?;
+    final supervisorsFuture = FirebaseFirestore.instance.collection('users')
+        .where('role', isEqualTo: 'supervisor')
+        .where('status', isEqualTo: 'active').get();
     bool busy = false;
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, useSafeArea: true,
@@ -151,15 +155,34 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 DropdownMenuItem(value: 'important', child: Text('مهم')),
                 DropdownMenuItem(value: 'urgent', child: Text('عاجل')),
               ], onChanged: (v) { if (v != null) refresh(() => priority = v); }),
-            if (supervisor) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(value: destination,
-                decoration: const InputDecoration(labelText: 'جهة التقرير'),
-                items: const [
-                  DropdownMenuItem(value: 'internal', child: Text('داخلي للمشرفين')),
-                  DropdownMenuItem(value: 'admin', child: Text('رفع إلى الإدارة')),
-                ], onChanged: (v) { if (v != null) refresh(() => destination = v); }),
-            ],
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(value: destination,
+              decoration: const InputDecoration(labelText: 'إرسال إلى'),
+              items: [
+                const DropdownMenuItem(value: 'admin', child: Text('مدير الموقع')),
+                const DropdownMenuItem(value: 'supervisor', child: Text('المشرفين')),
+                const DropdownMenuItem(value: 'specific_supervisor', child: Text('مشرف معين')),
+                const DropdownMenuItem(value: 'all', child: Text('الجميع')),
+                if (supervisor) const DropdownMenuItem(value: 'internal', child: Text('حفظ داخلي')),
+              ], onChanged: doc != null ? null : (v) { if (v != null) refresh(() => destination = v); }),
+            if (destination == 'specific_supervisor')
+              FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                future: supervisorsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) return const Text('تعذر تحميل المشرفين');
+                  if (!snapshot.hasData) return const LinearProgressIndicator();
+                  final docs = snapshot.data!.docs;
+                  if (docs.isEmpty) return const Text('لا يوجد مشرفون نشطون');
+                  return DropdownButtonFormField<String>(
+                    value: docs.any((d) => d.id == selectedSupervisor) ? selectedSupervisor : null,
+                    decoration: const InputDecoration(labelText: 'اختر المشرف'),
+                    items: docs.map((d) => DropdownMenuItem(value: d.id,
+                      child: Text((d.data()['displayName'] ?? d.id).toString()))).toList(),
+                    onChanged: (v) => refresh(() => selectedSupervisor = v),
+                    validator: (v) => v == null ? 'اختر المشرف المستلم' : null,
+                  );
+                },
+              ),
             const SizedBox(height: 16),
             FilledButton.icon(onPressed: busy ? null : () async {
               if (!key.currentState!.validate() || user == null) return;
@@ -175,19 +198,20 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   await ref.set({
                     'reportId': ref.id, 'type': type, 'title': title.text.trim(),
                     'body': body.text.trim(), 'employeeName': employee.text.trim(),
-                    'priority': priority, 'destination': widget.userRole == 'security_officer' ? 'supervisor' : destination,
-                    'status': widget.userRole == 'security_officer' ? 'submitted' : (destination == 'admin' ? 'forwarded' : 'saved'),
+                    'priority': priority, 'destination': destination == 'specific_supervisor' ? 'supervisor' : destination,
+                    'recipientUid': destination == 'specific_supervisor' ? selectedSupervisor : null,
+                    'status': destination == 'admin' || destination == 'all' ? 'forwarded' : destination == 'internal' ? 'saved' : 'submitted',
                     'createdBy': user!.uid, 'createdByEmail': user!.email ?? '',
                     'createdByName': profileName.isEmpty ? 'غير مسجل' : profileName,
                     'createdByPhone': profilePhone,
                     'createdByRole': widget.userRole, 'createdAt': now, 'updatedAt': now,
                   });
-                  if (widget.userRole == 'security_officer' || destination == 'admin') {
-                    await _notifyReportRecipients(
-                      reportId: ref.id,
-                      recipientRole: widget.userRole == 'security_officer' ? 'supervisor' : 'admin',
-                      reportTitle: title.text.trim(),
-                    );
+                  if (destination == 'supervisor' || destination == 'specific_supervisor' || destination == 'all') {
+                    await _notifyReportRecipients(reportId: ref.id, recipientRole: 'supervisor',
+                      reportTitle: title.text.trim(), recipientUid: destination == 'specific_supervisor' ? selectedSupervisor : null);
+                  }
+                  if (destination == 'admin' || destination == 'all') {
+                    await _notifyReportRecipients(reportId: ref.id, recipientRole: 'admin', reportTitle: title.text.trim());
                   }
                 } else {
                   await ref.update({'title': title.text.trim(), 'body': body.text.trim(),
@@ -375,8 +399,9 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
       }
     }
     final destinationLabel = switch (d['destination']) {
-      'admin' => 'الإدارة',
-      'supervisor' => 'المشرفون',
+      'admin' => 'مدير الموقع',
+      'all' => 'الجميع',
+      'supervisor' => d['recipientUid'] != null ? 'مشرف معين' : 'المشرفون',
       _ => 'داخلي',
     };
     final statusLabel = switch (d['status']) {
@@ -756,6 +781,14 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               .where((doc) => !_isHiddenForCurrentUser(doc.data()))
               .where((doc) {
                 final d = doc.data();
+                final target = d['recipientUid'] as String?;
+                if (target != null && target.isNotEmpty && target != user?.uid && d['createdBy'] != user?.uid) return false;
+                if (admin && d['destination'] != 'admin' && d['destination'] != 'all') return false;
+                if (supervisor && d['createdBy'] != user?.uid && d['destination'] == 'admin') return false;
+                return true;
+              })
+              .where((doc) {
+                final d = doc.data();
                 return matchesSearchText(_searchTerm, [d['title'], d['body'], d['createdByName'], d['createdByPhone'], d['createdByEmail'], d['employeeName'], d['locationName'], d['reportId']]);
               })
               .toList()
@@ -902,7 +935,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'الجهة: ${d['destination'] == 'admin' ? 'الإدارة' : 'المشرفون'}  •  الحالة: $status',
+                    'الجهة: ${d['destination'] == 'all' ? 'الجميع' : d['destination'] == 'admin' ? 'مدير الموقع' : d['recipientUid'] != null ? 'مشرف معين' : 'المشرفون'}  •  الحالة: $status',
                     style: const TextStyle(fontWeight: FontWeight.w800, color: navy),
                   ),
                   const SizedBox(height: 6),
