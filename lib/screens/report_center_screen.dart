@@ -54,6 +54,46 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   }
 
+  // Notify the recipient group after saving, without duplicating the report
+  // if a notification cannot be delivered.
+  Future<void> _notifyReportRecipients({
+    required String reportId,
+    required String recipientRole,
+    required String reportTitle,
+  }) async {
+    final sender = user;
+    if (sender == null) return;
+    try {
+      final db = FirebaseFirestore.instance;
+      final recipients = await db.collection('users')
+          .where('role', isEqualTo: recipientRole)
+          .where('status', isEqualTo: 'active')
+          .get();
+      for (final recipient in recipients.docs) {
+        if (recipient.id == sender.uid) continue;
+        final notification = db.collection('notifications').doc();
+        await notification.set({
+          'notificationId': notification.id,
+          'recipientUid': recipient.id,
+          'recipientRole': recipientRole,
+          'senderUid': sender.uid,
+          'senderEmail': sender.email ?? '',
+          'senderName': sender.displayName ?? sender.email ?? 'مستخدم',
+          'title': 'تقرير جديد',
+          'body': reportTitle,
+          'priority': 'normal',
+          'read': false,
+          'kind': 'duty_report',
+          'relatedId': reportId,
+          'relatedType': 'duty_reports',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } on FirebaseException catch (e) {
+      _message('تم حفظ التقرير، لكن تعذر إرسال بعض الإشعارات (${e.code}).');
+    }
+  }
+
   Future<void> _compose({DocumentSnapshot<Map<String, dynamic>>? doc}) async {
     if (admin) {
       _message('إنشاء التقارير متاح لضباط الأمن والمشرفين؛ تستقبل الإدارة التقارير المرفوعة وتؤكد استلامها.');
@@ -142,6 +182,13 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     'createdByPhone': profilePhone,
                     'createdByRole': widget.userRole, 'createdAt': now, 'updatedAt': now,
                   });
+                  if (widget.userRole == 'security_officer' || destination == 'admin') {
+                    await _notifyReportRecipients(
+                      reportId: ref.id,
+                      recipientRole: widget.userRole == 'security_officer' ? 'supervisor' : 'admin',
+                      reportTitle: title.text.trim(),
+                    );
+                  }
                 } else {
                   await ref.update({'title': title.text.trim(), 'body': body.text.trim(),
                     'employeeName': employee.text.trim(), 'priority': priority,
@@ -632,6 +679,13 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         'reviewedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      if (forward) {
+        await _notifyReportRecipients(
+          reportId: doc.id,
+          recipientRole: 'admin',
+          reportTitle: (doc.data()?['title'] ?? 'تقرير').toString(),
+        );
+      }
       _message(forward ? 'تم رفع التقرير للإدارة' : 'تم إبقاء التقرير ضمن التقارير الداخلية');
     } on FirebaseException catch (e) { _message('تعذر تحديث التقرير (${e.code}).'); }
   }
