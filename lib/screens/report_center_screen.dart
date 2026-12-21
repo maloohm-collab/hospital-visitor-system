@@ -368,7 +368,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   ),
                   pw.SizedBox(height: 3),
                   pw.Text(
-                    _shapeArabic('الصخرة للخدمات والاستشارات الأمنية — Rock'),
+                    _shapeArabic('شركة الصخرة للخدمات والاستشارات الأمنية'),
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
                       font: bold, fontSize: 11, color: PdfColors.grey700,
@@ -415,7 +415,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                       style: pw.TextStyle(font: bold, fontSize: 16, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone'] ?? 'غير مسجل'}'),
-                      style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 12, color: PdfColors.black)),
                     if ((d['employeeName'] as String? ?? '').trim().isNotEmpty) ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني بالتقرير: ${d['employeeName']}'),
@@ -423,7 +423,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     ] else ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني: لم يُحدد في التقرير'),
-                        style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.grey700)),
+                        style: pw.TextStyle(font: regular, fontSize: 12, color: PdfColors.grey700)),
                     ],
                   ],
                 ),
