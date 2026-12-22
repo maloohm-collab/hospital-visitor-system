@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -91,6 +92,8 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
       }
     } on FirebaseException catch (e) {
       _message('تم حفظ التقرير، لكن تعذر إرسال بعض الإشعارات (${e.code}).');
+    } catch (_) {
+      _message('تم حفظ التقرير، لكن تعذر إرسال بعض الإشعارات.');
     }
   }
 
@@ -112,6 +115,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         .where('role', isEqualTo: 'supervisor')
         .where('status', isEqualTo: 'active').get();
     bool busy = false;
+    final reportRef = doc?.reference ?? FirebaseFirestore.instance.collection('duty_reports').doc();
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, useSafeArea: true,
       builder: (sheet) => StatefulBuilder(builder: (ctx, refresh) => Padding(
@@ -185,19 +189,28 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               ),
             const SizedBox(height: 16),
             FilledButton.icon(onPressed: busy ? null : () async {
-              if (!key.currentState!.validate() || user == null) return;
+              if (busy) return;
+              if (!key.currentState!.validate()) {
+                _message('يرجى استكمال الحقول المطلوبة');
+                return;
+              }
+              final sender = user;
+              if (sender == null) {
+                _message('انتهت جلسة الدخول. سجل الدخول مجددًا.');
+                return;
+              }
               if (destination == 'specific_supervisor' && selectedSupervisor == null) {
                 _message('اختر المشرف المستلم أولاً');
                 return;
               }
               refresh(() => busy = true);
               try {
-                final ref = doc?.reference ?? FirebaseFirestore.instance.collection('duty_reports').doc();
+                final ref = reportRef;
                 final now = FieldValue.serverTimestamp();
                 if (doc == null) {
-                  final profileSnapshot = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
+                  final profileSnapshot = await FirebaseFirestore.instance.collection('users').doc(sender.uid).get().timeout(const Duration(seconds: 15));
                   final profileData = profileSnapshot.data() ?? <String, dynamic>{};
-                  final profileName = (profileData['displayName'] as String? ?? user!.displayName ?? '').trim();
+                  final profileName = (profileData['displayName'] as String? ?? sender.displayName ?? '').trim();
                   final profilePhone = (profileData['phone'] as String? ?? '').trim();
                   await ref.set({
                     'reportId': ref.id, 'type': type, 'title': title.text.trim(),
@@ -205,31 +218,38 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     'priority': priority, 'destination': destination == 'specific_supervisor' ? 'supervisor' : destination,
                     'recipientUid': destination == 'specific_supervisor' ? selectedSupervisor : null,
                     'status': destination == 'admin' || destination == 'all' ? 'forwarded' : destination == 'internal' ? 'saved' : 'submitted',
-                    'createdBy': user!.uid, 'createdByEmail': user!.email ?? '',
+                    'createdBy': sender.uid, 'createdByEmail': sender.email ?? '',
                     'createdByName': profileName.isEmpty ? 'غير مسجل' : profileName,
                     'createdByPhone': profilePhone,
                     'createdByRole': widget.userRole, 'createdAt': now, 'updatedAt': now,
                   });
-                  if (destination == 'supervisor' || destination == 'specific_supervisor' || destination == 'all') {
-                    await _notifyReportRecipients(reportId: ref.id, recipientRole: 'supervisor',
-                      reportTitle: title.text.trim(), recipientUid: destination == 'specific_supervisor' ? selectedSupervisor : null);
-                  }
-                  if (destination == 'admin' || destination == 'all') {
-                    await _notifyReportRecipients(reportId: ref.id, recipientRole: 'admin', reportTitle: title.text.trim());
-                  }
+
                 } else {
                   await ref.update({'title': title.text.trim(), 'body': body.text.trim(),
                     'employeeName': employee.text.trim(), 'priority': priority,
                     'updatedAt': now});
                 }
+                // The report is saved. Notification delivery must not block the form.
+                final reportTitle = title.text.trim();
+                final target = destination;
+                final targetUid = selectedSupervisor;
                 if (ctx.mounted) Navigator.pop(sheet);
-                _message(doc != null ? 'تم تحديث التقرير' : supervisor && destination == 'internal' ? 'تم حفظ التقرير الداخلي' : 'تم إرسال التقرير إلى الجهة المحددة');
+                _message(doc != null ? 'تم تحديث التقرير' : target == 'internal' ? 'تم حفظ التقرير الداخلي' : 'تم إرسال التقرير إلى الجهة المحددة');
+                if (doc == null) {
+                  if (target == 'supervisor' || target == 'specific_supervisor' || target == 'all') {
+                    unawaited(_notifyReportRecipients(reportId: ref.id, recipientRole: 'supervisor',
+                      reportTitle: reportTitle, recipientUid: target == 'specific_supervisor' ? targetUid : null));
+                  }
+                  if (target == 'admin' || target == 'all') {
+                    unawaited(_notifyReportRecipients(reportId: ref.id, recipientRole: 'admin', reportTitle: reportTitle));
+                  }
+                }
               } on FirebaseException catch (e) {
-                refresh(() => busy = false);
+                if (ctx.mounted) refresh(() => busy = false);
                 _message(e.code == 'permission-denied' ? 'قواعد الأمان لا تسمح بهذه العملية؛ يجب نشر قواعد Firestore الجديدة.' : 'تعذر الحفظ (${e.code})');
               } catch (_) {
-                refresh(() => busy = false);
-                _message('تعذر حفظ التقرير. تحقق من الاتصال.');
+                if (ctx.mounted) refresh(() => busy = false);
+                _message('تعذر حفظ التقرير. تحقق من الاتصال ثم أعد المحاولة.');
               }
             }, icon: const Icon(Icons.save_rounded),
               label: Text(busy ? 'جارٍ الحفظ...' : doc != null ? 'حفظ التعديل' : supervisor && destination == 'internal' ? 'حفظ التقرير الداخلي' : 'إرسال التقرير'),
