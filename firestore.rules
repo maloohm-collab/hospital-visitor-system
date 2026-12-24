@@ -436,19 +436,51 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
       );
 
-      // A report owner may edit only the text fields; routing and review state stay protected.
+      // Owners may correct a sent report for ten minutes, until its first review.
+      // Every edit is accompanied by an immutable edit_history record in the same batch.
       allow update: if isActiveUser()
         && resource.data.createdBy == request.auth.uid
-        && !(resource.data.destination == 'admin' && resource.data.status in ['forwarded', 'acknowledged'])
+        && resource.data.get('deletedForEveryone', false) == false
+        && resource.data.createdAt is timestamp
+        && request.time < resource.data.createdAt + duration.value(10, 'm')
+        && !resource.data.keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+        && resource.data.status != 'acknowledged'
         && !(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
           && resource.data.type == 'shift_summary')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'body', 'employeeName', 'priority', 'updatedAt'
+          'title', 'body', 'employeeName', 'priority', 'updatedAt',
+          'lastEditedAt', 'editCount'
         ])
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 4
         && request.resource.data.body is string
         && request.resource.data.body.size() >= 10
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastEditedAt == request.time
+        && request.resource.data.editCount is int
+        && request.resource.data.editCount == resource.data.get('editCount', 0) + 1;
+
+      // Keep the official copy while hiding its content from all recipients.
+      allow update: if isActiveUser()
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.get('deletedForEveryone', false) == false
+        && resource.data.createdAt is timestamp
+        && request.time < resource.data.createdAt + duration.value(10, 'm')
+        && !resource.data.keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+        && resource.data.status != 'acknowledged'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'body', 'employeeName', 'deletedForEveryone',
+          'deletedAt', 'deletedBy', 'deletionArchiveId', 'updatedAt'
+        ])
+        && request.resource.data.title == '[تم حذف التقرير]'
+        && request.resource.data.body == ''
+        && request.resource.data.employeeName == ''
+        && request.resource.data.deletedForEveryone == true
+        && request.resource.data.deletedAt == request.time
+        && request.resource.data.deletedBy == request.auth.uid
+        && request.resource.data.deletionArchiveId is string
+        && exists(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId))
+        && get(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId)).data.archivedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time;
 
       // Administration records the first time it opens a forwarded report.
@@ -523,6 +555,66 @@ service cloud.firestore {
           && resource.data.status == 'saved'
         )
       );
+
+      match /edit_history/{historyId} {
+        function parentReport() {
+          return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
+        }
+        allow create: if isActiveUser()
+          && parentReport().createdBy == request.auth.uid
+          && parentReport().createdAt is timestamp
+          && request.time < parentReport().createdAt + duration.value(10, 'm')
+          && !parentReport().keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+          && request.resource.data.keys().hasOnly([
+            'historyId', 'editedBy', 'editedAt', 'previousTitle',
+            'previousBody', 'previousEmployeeName', 'previousPriority'
+          ])
+          && request.resource.data.keys().hasAll([
+            'historyId', 'editedBy', 'editedAt', 'previousTitle',
+            'previousBody', 'previousEmployeeName', 'previousPriority'
+          ])
+          && request.resource.data.historyId == historyId
+          && request.resource.data.editedBy == request.auth.uid
+          && request.resource.data.editedAt == request.time
+          && request.resource.data.previousTitle is string
+          && request.resource.data.previousBody is string
+          && request.resource.data.previousEmployeeName is string
+          && request.resource.data.previousPriority in ['normal', 'important', 'urgent'];
+        allow get, list: if isActiveUser()
+          && (isActiveAdmin() || isActiveSupervisor()
+            || parentReport().createdBy == request.auth.uid);
+        allow update, delete: if false;
+      }
+
+      match /deletion_archive/{archiveId} {
+        function parentReport() {
+          return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
+        }
+        allow create: if isActiveUser()
+          && parentReport().createdBy == request.auth.uid
+          && parentReport().createdAt is timestamp
+          && request.time < parentReport().createdAt + duration.value(10, 'm')
+          && !parentReport().keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+          && request.resource.data.keys().hasOnly([
+            'archiveId', 'reportId', 'title', 'body', 'employeeName',
+            'priority', 'createdBy', 'archivedBy', 'archivedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'archiveId', 'reportId', 'title', 'body', 'employeeName',
+            'priority', 'createdBy', 'archivedBy', 'archivedAt'
+          ])
+          && request.resource.data.archiveId == archiveId
+          && request.resource.data.reportId == reportId
+          && request.resource.data.createdBy == parentReport().createdBy
+          && request.resource.data.archivedBy == request.auth.uid
+          && request.resource.data.archivedAt == request.time
+          && request.resource.data.title is string
+          && request.resource.data.body is string
+          && request.resource.data.employeeName is string
+          && request.resource.data.priority in ['normal', 'important', 'urgent'];
+        allow get, list: if isActiveAdmin();
+        allow update, delete: if false;
+      }
 
       match /views/{viewerUid} {
         function parentReport() {
