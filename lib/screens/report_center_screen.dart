@@ -225,9 +225,28 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   });
 
                 } else {
-                  await ref.update({'title': title.text.trim(), 'body': body.text.trim(),
-                    'employeeName': employee.text.trim(), 'priority': priority,
-                    'updatedAt': now});
+                  final previous = doc!.data() ?? <String, dynamic>{};
+                  final historyRef = ref.collection('edit_history').doc();
+                  final batch = FirebaseFirestore.instance.batch();
+                  batch.set(historyRef, {
+                    'historyId': historyRef.id,
+                    'editedBy': sender.uid,
+                    'editedAt': FieldValue.serverTimestamp(),
+                    'previousTitle': previous['title'] ?? '',
+                    'previousBody': previous['body'] ?? '',
+                    'previousEmployeeName': previous['employeeName'] ?? '',
+                    'previousPriority': previous['priority'] ?? 'normal',
+                  });
+                  batch.update(ref, {
+                    'title': title.text.trim(),
+                    'body': body.text.trim(),
+                    'employeeName': employee.text.trim(),
+                    'priority': priority,
+                    'lastEditedAt': now,
+                    'updatedAt': now,
+                    'editCount': (previous['editCount'] is int ? previous['editCount'] as int : 0) + 1,
+                  });
+                  await batch.commit();
                 }
                 // The report is saved. Notification delivery must not block the form.
                 final reportTitle = title.text.trim();
@@ -261,10 +280,25 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     title.dispose(); body.dispose(); employee.dispose();
   }
 
+  bool _withinOwnerActionWindow(Map<String, dynamic> d) {
+    final created = d['createdAt'];
+    if (created is! Timestamp) return false;
+    return DateTime.now().isBefore(
+      created.toDate().add(const Duration(minutes: 10)),
+    );
+  }
+
+  bool _hasBeenReviewed(Map<String, dynamic> d) =>
+      d['reviewedAt'] is Timestamp ||
+      d['adminReadAt'] is Timestamp ||
+      d['adminConfirmedAt'] is Timestamp ||
+      d['status'] == 'acknowledged';
+
   bool _canEdit(Map<String, dynamic> d) =>
       d['createdBy'] == user?.uid &&
-      !(d['destination'] == 'admin' &&
-          (d['status'] == 'forwarded' || d['status'] == 'acknowledged'));
+      d['deletedForEveryone'] != true &&
+      _withinOwnerActionWindow(d) &&
+      !_hasBeenReviewed(d);
 
   // Deletion follows role and report status: admins can remove reports addressed
   // to them; supervisors can remove submitted supervisor reports and their own eligible reports.
@@ -285,6 +319,52 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     return d['createdBy'] == user?.uid &&
         d['destination'] == 'internal' &&
         d['status'] == 'saved';
+  }
+
+  bool _canDeleteForEveryone(Map<String, dynamic> d) =>
+      d['createdBy'] == user?.uid &&
+      d['deletedForEveryone'] != true &&
+      _withinOwnerActionWindow(d) &&
+      !_hasBeenReviewed(d);
+
+  Future<void> _deleteForEveryone(
+      DocumentSnapshot<Map<String, dynamic>> doc) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف التقرير لدى الجميع؟'),
+        content: const Text(
+          'سيختفي محتوى التقرير عن جميع المستلمين، وسيظهر لهم إشعار بأنه تم حذف التقرير. ستبقى نسخة توثيقية محفوظة لدى النظام. هذا الخيار متاح خلال 10 دقائق من الإرسال وقبل المراجعة.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف لدى الجميع'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || user == null) return;
+    try {
+      await doc.reference.update({
+        'deletedForEveryone': true,
+        'deletedAt': FieldValue.serverTimestamp(),
+        'deletedBy': user!.uid,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      _message('تم حذف التقرير لدى الجميع مع الاحتفاظ بالنسخة التوثيقية.');
+    } on FirebaseException catch (e) {
+      _message(
+        e.code == 'permission-denied'
+            ? 'انتهت مهلة الحذف أو تمت مراجعة التقرير، أو لم تسمح قواعد Firestore بالعملية.'
+            : 'تعذر حذف التقرير لدى الجميع (${e.code}).',
+      );
+    }
   }
 
   bool _isHiddenForCurrentUser(Map<String, dynamic> d) =>
@@ -493,46 +573,46 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
                     pw.Text(_shapeArabic('نوع التقرير: $typeLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('جهة التقرير: $destinationLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('حالة التقرير: $statusLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('الأولوية: $priorityLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('التاريخ والوقت: ${DateFormat('yyyy/MM/dd  HH:mm').format(ts)}'),
-                      style: pw.TextStyle(font: regular, fontSize: 13, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('كاتب التقرير: $senderName — $senderRole'),
-                      style: pw.TextStyle(font: bold, fontSize: 16, color: PdfColors.black)),
+                      style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
                     pw.SizedBox(height: 5),
                     pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone'] ?? 'غير مسجل'}'),
-                      style: pw.TextStyle(font: regular, fontSize: 12, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     if ((d['employeeName'] as String? ?? '').trim().isNotEmpty) ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني بالتقرير: ${d['employeeName']}'),
-                        style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
+                        style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
                     ] else ...[
                       pw.SizedBox(height: 5),
                       pw.Text(_shapeArabic('الموظف المعني: لم يُحدد في التقرير'),
-                        style: pw.TextStyle(font: regular, fontSize: 12, color: PdfColors.grey700)),
+                        style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     ],
                   ],
                 ),
               ),
               pw.SizedBox(height: 18),
               pw.Text(_shapeArabic('تفاصيل التقرير'),
-                style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
+                style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
               pw.SizedBox(height: 7),
               pw.Text(_shapeArabic(d['body'] as String? ?? ''),
                 style: pw.TextStyle(font: regular, fontSize: 14, lineSpacing: 5, color: PdfColors.black)),
               pw.SizedBox(height: 18),
               pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
+                style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
               pw.SizedBox(height: 26),
               pw.Container(
                 padding: const pw.EdgeInsets.all(12),
@@ -572,7 +652,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     ],
                     pw.SizedBox(height: 7),
                     pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                      style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
+                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
                   ],
                 ),
               ),
@@ -952,7 +1032,9 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   ]),
                   const SizedBox(height: 12),
                   Text(
-                    d['body'] as String? ?? '',
+                    d['deletedForEveryone'] == true
+                        ? 'تم حذف هذا التقرير بواسطة صاحبه.'
+                        : d['body'] as String? ?? '',
                     maxLines: 5,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 17, height: 1.8, color: Color(0xFF172B45), fontWeight: FontWeight.w600),
@@ -1031,24 +1113,32 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                         icon: const Icon(Icons.share_outlined),
                         label: const Text('مشاركة'),
                       ),
-                      if (_canEdit(d))
-                        OutlinedButton.icon(
-                          onPressed: () => _compose(doc: doc),
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('تعديل'),
-                        ),
-                      if (_canDelete(d))
-                        OutlinedButton.icon(
-                          onPressed: () => _delete(doc),
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          label: Text(admin ? 'حذف التقرير' : supervisor && d['createdBy'] != user?.uid ? 'حذف التقرير الوارد' : 'حذف التقرير'),
-                        ),
-                      if (!_isHiddenForCurrentUser(d))
-                        OutlinedButton.icon(
-                          onPressed: () => _hideFromMyList(doc),
-                          icon: const Icon(Icons.remove_circle_outline),
-                          label: const Text('إزالة من قائمتي'),
-                        ),
+                      if (d['deletedForEveryone'] != true) ...[
+                        if (_canEdit(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _compose(doc: doc),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('تعديل'),
+                          ),
+                        if (_canDeleteForEveryone(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _deleteForEveryone(doc),
+                            icon: const Icon(Icons.delete_sweep_outlined, color: Colors.red),
+                            label: const Text('حذف لدى الجميع'),
+                          ),
+                        if (_canDelete(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _delete(doc),
+                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            label: Text(admin ? 'حذف التقرير' : supervisor && d['createdBy'] != user?.uid ? 'حذف التقرير الوارد' : 'حذف التقرير'),
+                          ),
+                        if (!_isHiddenForCurrentUser(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _hideFromMyList(doc),
+                            icon: const Icon(Icons.remove_circle_outline),
+                            label: const Text('إزالة من قائمتي'),
+                          ),
+                      ],
                     ],
                   ),
                   if (supervisor &&
