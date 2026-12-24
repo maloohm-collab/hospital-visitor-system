@@ -510,6 +510,21 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     final reference = (d['reportNumber'] as String? ?? '').trim().isNotEmpty
         ? (d['reportNumber'] as String).trim()
         : (d['reportId'] as String? ?? '').trim();
+    final bodyText = (d['body'] as String? ?? '').trim();
+
+    // Split long descriptions into bounded table rows so the details frame can
+    // continue safely across pages without shrinking the font or clipping text.
+    final bodyChunks = <String>[];
+    var remainingBody = bodyText;
+    while (remainingBody.length > 650) {
+      var splitAt = remainingBody.lastIndexOf(' ', 650);
+      if (splitAt < 300) splitAt = 650;
+      bodyChunks.add(remainingBody.substring(0, splitAt).trim());
+      remainingBody = remainingBody.substring(splitAt).trim();
+    }
+    if (remainingBody.isNotEmpty || bodyChunks.isEmpty) {
+      bodyChunks.add(remainingBody);
+    }
 
     const navy = PdfColor.fromInt(0xFF0B2A55);
     const lightGrey = PdfColor.fromInt(0xFFD0D0D0);
@@ -572,6 +587,21 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
       ),
     );
 
+    final detailsBox = pw.Table(
+      border: pw.TableBorder(
+        left: pw.BorderSide(color: lightGrey, width: 0.8),
+        right: pw.BorderSide(color: lightGrey, width: 0.8),
+        top: pw.BorderSide(color: lightGrey, width: 0.8),
+        bottom: pw.BorderSide(color: lightGrey, width: 0.8),
+      ),
+      children: bodyChunks.map((chunk) => pw.TableRow(children: [
+        pw.Padding(
+          padding: const pw.EdgeInsets.all(10),
+          child: rtlText(chunk, size: 12),
+        ),
+      ])).toList(),
+    );
+
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.fromLTRB(
@@ -585,67 +615,52 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         children: [
           pw.Container(height: 0.7, color: lightGrey),
           pw.SizedBox(height: 5),
-          pw.Directionality(
+          pw.Row(
             textDirection: pw.TextDirection.rtl,
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                rtlText('سري', size: 9),
-                rtlText('صفحة ${context.pageNumber} من ${context.pagesCount}',
-                    size: 9, align: pw.TextAlign.left),
-              ],
-            ),
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              rtlText('سري', size: 9),
+              rtlText('صفحة ${context.pageNumber} من ${context.pagesCount}',
+                  size: 9, align: pw.TextAlign.left),
+            ],
           ),
         ],
       ),
       build: (context) => [
-        pw.Directionality(
-          textDirection: pw.TextDirection.rtl,
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              rtlText('مستشفى الزرقاء الحكومي', size: 18, isBold: true, color: navy),
-              pw.SizedBox(height: 3),
-              rtlText('شركة الصخرة للخدمات والاستشارات الأمنية', size: 12, color: navy),
-              pw.SizedBox(height: 8),
-              pw.Container(height: 1.2, color: navy),
-              pw.SizedBox(height: 17),
-              rtlText(typeLabel, size: 16, isBold: true, align: pw.TextAlign.center),
-              pw.SizedBox(height: 4),
-              rtlText(reference, size: 11, color: PdfColors.grey700, align: pw.TextAlign.center),
-              pw.SizedBox(height: 20),
-              rtlText('بيانات التقرير', size: 13, isBold: true, color: navy),
-              pw.SizedBox(height: 7),
-              reportTable,
-              pw.SizedBox(height: 20),
-              rtlText('تفاصيل التقرير', size: 13, isBold: true, color: navy),
-              pw.SizedBox(height: 7),
-              pw.Container(
-                width: double.infinity,
-                padding: const pw.EdgeInsets.all(12),
-                decoration: pw.BoxDecoration(border: pw.Border.all(color: lightGrey, width: 0.8)),
-                child: rtlText(d['body'] as String? ?? '', size: 12),
-              ),
-              pw.SizedBox(height: 12),
-              pw.Align(
-                alignment: pw.Alignment.centerRight,
-                child: pw.Container(
-                  width: 245,
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: pw.BoxDecoration(border: pw.Border.all(color: lightGrey, width: 0.8)),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                    children: [
-                      rtlText('ضابط الأمن', size: 12, isBold: true, align: pw.TextAlign.center),
-                      pw.SizedBox(height: 7),
-                      rtlText(senderName, size: 12, align: pw.TextAlign.center),
-                      pw.SizedBox(height: 7),
-                      rtlText('التوقيع: ............', size: 12, align: pw.TextAlign.center),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+        rtlText('مستشفى الزرقاء الحكومي', size: 18, isBold: true, color: navy),
+        pw.SizedBox(height: 3),
+        rtlText('شركة الصخرة للخدمات والاستشارات الأمنية', size: 12, color: navy),
+        pw.SizedBox(height: 8),
+        pw.Container(height: 1.2, color: navy),
+        pw.SizedBox(height: 17),
+        rtlText(typeLabel, size: 16, isBold: true, align: pw.TextAlign.center),
+        pw.SizedBox(height: 4),
+        rtlText(reference, size: 11, color: PdfColors.grey700, align: pw.TextAlign.center),
+        pw.SizedBox(height: 20),
+        rtlText('بيانات التقرير', size: 13, isBold: true, color: navy),
+        pw.SizedBox(height: 7),
+        reportTable,
+        pw.SizedBox(height: 20),
+        rtlText('تفاصيل التقرير', size: 13, isBold: true, color: navy),
+        pw.SizedBox(height: 7),
+        detailsBox,
+        pw.SizedBox(height: 12),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Container(
+            width: 245,
+            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: pw.BoxDecoration(border: pw.Border.all(color: lightGrey, width: 0.8)),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                rtlText('ضابط الأمن', size: 12, isBold: true, align: pw.TextAlign.center),
+                pw.SizedBox(height: 7),
+                rtlText(senderName, size: 12, align: pw.TextAlign.center),
+                pw.SizedBox(height: 7),
+                rtlText('التوقيع: ............', size: 12, align: pw.TextAlign.center),
+              ],
+            ),
           ),
         ),
       ],
