@@ -203,16 +203,27 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   final profileData = profileSnapshot.data() ?? <String, dynamic>{};
                   final profileName = (profileData['displayName'] as String? ?? sender.displayName ?? '').trim();
                   final profilePhone = (profileData['phone'] as String? ?? '').trim();
-                  await ref.set({
-                    'reportId': ref.id, 'type': type, 'title': title.text.trim(),
-                    'body': body.text.trim(),
-                    'priority': priority, 'destination': destination == 'specific_supervisor' ? 'supervisor' : destination,
-                    'recipientUid': destination == 'specific_supervisor' ? selectedSupervisor : null,
-                    'status': destination == 'admin' || destination == 'all' ? 'forwarded' : destination == 'internal' ? 'saved' : 'submitted',
-                    'createdBy': sender.uid, 'createdByEmail': sender.email ?? '',
-                    'createdByName': profileName.isEmpty ? 'غير مسجل' : profileName,
-                    'createdByPhone': profilePhone,
-                    'createdByRole': widget.userRole, 'createdAt': now, 'updatedAt': now,
+                  final reportYear = DateTime.now().year;
+                  final counterRef = FirebaseFirestore.instance.collection('system_counters').doc('duty_reports_$reportYear');
+                  await FirebaseFirestore.instance.runTransaction((transaction) async {
+                    final counterSnapshot = await transaction.get(counterRef);
+                    final currentValue = (counterSnapshot.data()?['value'] as num?)?.toInt() ?? 0;
+                    final nextValue = currentValue + 1;
+                    if (nextValue > 9999) throw StateError('تم بلوغ الحد الأقصى للأرقام التسلسلية لهذه السنة.');
+                    final reportNumber = 'ZGH-$reportYear-${nextValue.toString().padLeft(4, '0')}';
+                    transaction.set(counterRef, {'value': nextValue, 'updatedAt': FieldValue.serverTimestamp()});
+                    transaction.set(ref, {
+                      'reportId': ref.id, 'reportNumber': reportNumber,
+                      'type': type, 'title': title.text.trim(), 'body': body.text.trim(),
+                      'priority': priority,
+                      'destination': destination == 'specific_supervisor' ? 'supervisor' : destination,
+                      'recipientUid': destination == 'specific_supervisor' ? selectedSupervisor : null,
+                      'status': destination == 'admin' || destination == 'all' ? 'forwarded' : destination == 'internal' ? 'saved' : 'submitted',
+                      'createdBy': sender.uid, 'createdByEmail': sender.email ?? '',
+                      'createdByName': profileName.isEmpty ? 'غير مسجل' : profileName,
+                      'createdByPhone': profilePhone, 'createdByRole': widget.userRole,
+                      'createdAt': now, 'updatedAt': now,
+                    });
                   });
 
                 } else {
@@ -474,130 +485,172 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     final regular = await PdfGoogleFonts.cairoRegular();
     final bold = await PdfGoogleFonts.cairoBold();
     final pdf = pw.Document();
-    final ts = d['createdAt'] is Timestamp ? (d['createdAt'] as Timestamp).toDate() : DateTime.now();
+    final createdAt = d['createdAt'];
+    final ts = createdAt is Timestamp ? createdAt.toDate() : DateTime.now();
     final typeLabel = switch (d['type']) {
       'security_incident' => 'حادث أو ملاحظة أمنية',
       'shift_summary' => 'تقرير سير المناوبة',
       'technical_note' => 'ملاحظة فنية',
       'recommendation_positive' => 'توصية إيجابية',
       'recommendation_concern' => 'ملاحظة مهنية سرية',
-      _ => 'تقرير مناوبة',
+      _ => (d['title'] as String? ?? 'تقرير مناوبة'),
     };
     final priorityLabel = switch (d['priority']) {
       'urgent' => 'عاجل', 'important' => 'مهم', _ => 'عادي',
     };
-    final senderName = (d['createdByName'] as String? ?? '').trim().isNotEmpty
-        ? (d['createdByName'] as String).trim() : 'غير مسجل';
-    final senderRole = d['createdByRole'] == 'supervisor' ? 'مشرف'
-        : d['createdByRole'] == 'security_officer' ? 'ضابط أمن' : 'مستخدم النظام';
-    var reviewerName = (d['reviewedByName'] as String? ?? '').trim();
-    final reviewerUid = (d['reviewedBy'] as String? ?? '').trim();
-    if (reviewerName.isEmpty && reviewerUid.isNotEmpty) {
-      try {
-        final reviewerDoc = await FirebaseFirestore.instance.collection('users').doc(reviewerUid).get();
-        reviewerName = (reviewerDoc.data()?['displayName'] as String? ?? '').trim();
-      } catch (_) {}
-    }
     final destinationLabel = switch (d['destination']) {
       'admin' => 'مدير الموقع', 'all' => 'الجميع',
       'supervisor' => d['recipientUid'] != null ? 'مشرف معين' : 'المشرفون',
       _ => 'داخلي',
     };
-    final statusLabel = switch (d['status']) {
-      'submitted' => 'بانتظار المراجعة', 'forwarded' => 'مرفوع للإدارة',
-      'acknowledged' => 'تم تأكيد الاستلام', 'saved' => 'محفوظ داخلياً',
-      _ => 'غير محدد',
-    };
-    final supervisorName = d['createdByRole'] == 'supervisor' ? senderName : reviewerName;
-    final supervisorStamp = supervisorName.isEmpty ? ''
-        : d['createdByRole'] == 'supervisor'
-            ? 'توقيع المشرف كاتب التقرير: $supervisorName'
-            : 'اعتماد المشرف: $supervisorName';
-    final reference = (d['reportId'] ?? '').toString();
-    pw.TextStyle regularStyle(double size) => pw.TextStyle(font: regular, fontSize: size, color: PdfColors.black);
-    pw.TextStyle boldStyle(double size) => pw.TextStyle(font: bold, fontSize: size, color: PdfColors.black);
+    final location = (d['locationName'] ?? d['location'] ?? '').toString().trim();
+    final locationLabel = location.isEmpty ? 'غير محدد' : location;
+    final senderName = (d['createdByName'] as String? ?? '').trim().isNotEmpty
+        ? (d['createdByName'] as String).trim() : 'غير مسجل';
+    final reference = (d['reportNumber'] as String? ?? '').trim().isNotEmpty
+        ? (d['reportNumber'] as String).trim()
+        : (d['reportId'] as String? ?? '').trim();
 
-    pdf.addPage(pw.Page(
+    const navy = PdfColor.fromInt(0xFF0B2A55);
+    const lightGrey = PdfColor.fromInt(0xFFD0D0D0);
+    const paleOrange = PdfColor.fromInt(0xFFFFE8CC);
+
+    pw.Widget rtlText(String value, {
+      double size = 12,
+      bool isBold = false,
+      PdfColor? color,
+      pw.TextAlign align = pw.TextAlign.right,
+    }) => pw.Text(
+      _shapeArabic(value),
+      textDirection: pw.TextDirection.rtl,
+      textAlign: align,
+      style: pw.TextStyle(
+        font: isBold ? bold : regular,
+        fontSize: size,
+        color: color ?? PdfColors.black,
+      ),
+    );
+
+    final reportTable = pw.Directionality(
+      textDirection: pw.TextDirection.rtl,
+      child: pw.Table(
+        border: pw.TableBorder.all(color: lightGrey, width: 0.8),
+        columnWidths: const {0: pw.FlexColumnWidth(1), 1: pw.FlexColumnWidth(1)},
+        children: [
+          pw.TableRow(children: [
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('النوع: $typeLabel'),
+            ),
+            pw.Container(
+              color: d['priority'] == 'important' ? paleOrange : PdfColors.white,
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الأولوية: $priorityLabel', isBold: d['priority'] == 'important'),
+            ),
+          ]),
+          pw.TableRow(children: [
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('التاريخ: ${DateFormat('yyyy/MM/dd').format(ts)}'),
+            ),
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الوقت: ${DateFormat('HH:mm').format(ts)}'),
+            ),
+          ]),
+          pw.TableRow(children: [
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الجهة: $destinationLabel'),
+            ),
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الموقع: $locationLabel'),
+            ),
+          ]),
+        ],
+      ),
+    );
+
+    pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.fromLTRB(30, 26, 30, 26),
+      margin: const pw.EdgeInsets.fromLTRB(
+        18 * PdfPageFormat.mm, 15 * PdfPageFormat.mm,
+        18 * PdfPageFormat.mm, 15 * PdfPageFormat.mm,
+      ),
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
-      build: (_) => pw.Center(
-        child: pw.FittedBox(
-          fit: pw.BoxFit.scaleDown,
-          child: pw.Container(
-            width: PdfPageFormat.a4.width - 60,
-            child: pw.Directionality(
-              textDirection: pw.TextDirection.rtl,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                mainAxisSize: pw.MainAxisSize.min,
-                children: [
-                  pw.Text(_shapeArabic('مستشفى الزرقاء الحكومي'), textAlign: pw.TextAlign.right, style: boldStyle(21)),
-                  pw.SizedBox(height: 2),
-                  pw.Text(_shapeArabic('شركة الصخرة للخدمات والاستشارات الأمنية'), textAlign: pw.TextAlign.right, style: boldStyle(11)),
-                  pw.SizedBox(height: 7),
-                  pw.Container(height: 1.2, color: PdfColors.black),
-                  pw.SizedBox(height: 8),
-                  pw.Text(_shapeArabic(d['title'] as String? ?? 'تقرير المناوبة'), textAlign: pw.TextAlign.right, style: boldStyle(17)),
-                  pw.SizedBox(height: 9),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey700, width: 0.8), borderRadius: pw.BorderRadius.circular(4)),
-                    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-                      pw.Text(_shapeArabic('نوع التقرير: $typeLabel'), style: regularStyle(10.5)),
-                      pw.SizedBox(height: 3),
-                      pw.Text(_shapeArabic('جهة التقرير: $destinationLabel'), style: regularStyle(10.5)),
-                      pw.SizedBox(height: 3),
-                      pw.Text(_shapeArabic('حالة التقرير: $statusLabel'), style: regularStyle(10.5)),
-                      pw.SizedBox(height: 3),
-                      pw.Text(_shapeArabic('الأولوية: $priorityLabel'), style: regularStyle(10.5)),
-                      pw.SizedBox(height: 3),
-                      pw.Text(_shapeArabic('التاريخ والوقت: ${DateFormat('yyyy/MM/dd  HH:mm').format(ts)}'), style: regularStyle(10.5)),
-                      pw.SizedBox(height: 3),
-                      pw.Text(_shapeArabic('كاتب التقرير: $senderName — $senderRole'), style: boldStyle(10.5)),
-                      if ((d['createdByPhone'] as String? ?? '').trim().isNotEmpty) ...[
-                        pw.SizedBox(height: 3),
-                        pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone']}'), style: regularStyle(10)),
-                      ],
-                    ]),
-                  ),
-                  pw.SizedBox(height: 10),
-                  pw.Text(_shapeArabic('تفاصيل التقرير'), style: boldStyle(12)),
-                  pw.SizedBox(height: 4),
-                  pw.Text(_shapeArabic(d['body'] as String? ?? ''), style: pw.TextStyle(font: regular, fontSize: 11, lineSpacing: 2, color: PdfColors.black)),
-                  pw.SizedBox(height: 9),
-                  pw.Text(_shapeArabic('الرقم المرجعي: $reference'), style: regularStyle(9.5)),
-                  pw.SizedBox(height: 10),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: d['createdByRole'] == 'supervisor' ? PdfColors.blueGrey700 : PdfColors.grey600, width: 1),
-                      borderRadius: pw.BorderRadius.circular(5),
-                    ),
-                    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-                      pw.Text(_shapeArabic('بيانات الاعتماد والتوثيق'), style: boldStyle(11)),
-                      pw.SizedBox(height: 5),
-                      pw.Text(_shapeArabic('أُعدّ التقرير بواسطة: $senderName ($senderRole)'), style: regularStyle(10)),
-                      if (supervisorStamp.isNotEmpty) ...[
-                        pw.SizedBox(height: 5),
-                        pw.Container(
-                          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey700, width: 0.8), borderRadius: pw.BorderRadius.circular(4)),
-                          child: pw.Text(_shapeArabic(supervisorStamp), textAlign: pw.TextAlign.center, style: boldStyle(10)),
-                        ),
-                      ] else if (d['createdByRole'] == 'security_officer') ...[
-                        pw.SizedBox(height: 4),
-                        pw.Text(_shapeArabic('حالة التقرير: مقدم للمراجعة الإشرافية'), style: regularStyle(9.5)),
-                      ],
-                    ]),
-                  ),
-                ],
-              ),
+      textDirection: pw.TextDirection.rtl,
+      footer: (context) => pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [
+          pw.Container(height: 0.7, color: lightGrey),
+          pw.SizedBox(height: 5),
+          pw.Directionality(
+            textDirection: pw.TextDirection.rtl,
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                rtlText('سري', size: 9),
+                rtlText('صفحة ${context.pageNumber} من ${context.pagesCount}',
+                    size: 9, align: pw.TextAlign.left),
+              ],
             ),
           ),
-        ),
+        ],
       ),
+      build: (context) => [
+        pw.Directionality(
+          textDirection: pw.TextDirection.rtl,
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              rtlText('مستشفى الزرقاء الحكومي', size: 18, isBold: true, color: navy),
+              pw.SizedBox(height: 3),
+              rtlText('شركة الصخرة للخدمات والاستشارات الأمنية', size: 12, color: navy),
+              pw.SizedBox(height: 8),
+              pw.Container(height: 1.2, color: navy),
+              pw.SizedBox(height: 17),
+              rtlText(typeLabel, size: 16, isBold: true, align: pw.TextAlign.center),
+              pw.SizedBox(height: 4),
+              rtlText(reference, size: 11, color: PdfColors.grey700, align: pw.TextAlign.center),
+              pw.SizedBox(height: 20),
+              rtlText('بيانات التقرير', size: 13, isBold: true, color: navy),
+              pw.SizedBox(height: 7),
+              reportTable,
+              pw.SizedBox(height: 20),
+              rtlText('تفاصيل التقرير', size: 13, isBold: true, color: navy),
+              pw.SizedBox(height: 7),
+              pw.Container(
+                width: double.infinity,
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(border: pw.Border.all(color: lightGrey, width: 0.8)),
+                child: rtlText(d['body'] as String? ?? '', size: 12),
+              ),
+              pw.SizedBox(height: 12),
+              pw.Align(
+                alignment: pw.Alignment.centerRight,
+                child: pw.Container(
+                  width: 245,
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: pw.BoxDecoration(border: pw.Border.all(color: lightGrey, width: 0.8)),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                    children: [
+                      rtlText('ضابط الأمن', size: 12, isBold: true, align: pw.TextAlign.center),
+                      pw.SizedBox(height: 7),
+                      rtlText(senderName, size: 12, align: pw.TextAlign.center),
+                      pw.SizedBox(height: 7),
+                      rtlText('التوقيع: ............', size: 12, align: pw.TextAlign.center),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     ));
+
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory('${dir.path}/تقارير_المناوبة');
     if (!await folder.exists()) await folder.create(recursive: true);
