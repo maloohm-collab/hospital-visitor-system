@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -39,7 +40,10 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   Query<Map<String, dynamic>> _query() {
     Query<Map<String, dynamic>> q = FirebaseFirestore.instance.collection('duty_reports');
     if (admin) {
-      q = q.where('destination', isEqualTo: 'admin')
+      // Firestore rules require both destination and status constraints
+      // before an administrator can list reports addressed to management.
+      q = q
+          .where('destination', whereIn: ['admin', 'all'])
           .where('status', whereIn: ['forwarded', 'acknowledged']);
     } else if (!supervisor) {
       q = q.where('createdBy', isEqualTo: user?.uid);
@@ -54,6 +58,49 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   }
 
+  // Notify the recipient group after saving, without duplicating the report
+  // if a notification cannot be delivered.
+  Future<void> _notifyReportRecipients({
+    required String reportId,
+    required String recipientRole,
+    required String reportTitle,
+    String? recipientUid,
+  }) async {
+    final sender = user;
+    if (sender == null) return;
+    try {
+      final db = FirebaseFirestore.instance;
+      final recipients = await db.collection('users')
+          .where('role', isEqualTo: recipientRole)
+          .where('status', isEqualTo: 'active')
+          .get();
+      for (final recipient in recipients.docs) {
+        if (recipient.id == sender.uid || (recipientUid != null && recipient.id != recipientUid)) continue;
+        final notification = db.collection('notifications').doc();
+        await notification.set({
+          'notificationId': notification.id,
+          'recipientUid': recipient.id,
+          'recipientRole': recipientRole,
+          'senderUid': sender.uid,
+          'senderEmail': sender.email ?? '',
+          'senderName': sender.displayName ?? sender.email ?? 'مستخدم',
+          'title': 'تقرير جديد',
+          'body': reportTitle,
+          'priority': 'normal',
+          'read': false,
+          'kind': 'duty_report',
+          'relatedId': reportId,
+          'relatedType': 'duty_reports',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
+    } on FirebaseException catch (e) {
+      _message('تم حفظ التقرير، لكن تعذر إرسال بعض الإشعارات (${e.code}).');
+    } catch (_) {
+      _message('تم حفظ التقرير، لكن تعذر إرسال بعض الإشعارات.');
+    }
+  }
+
   Future<void> _compose({DocumentSnapshot<Map<String, dynamic>>? doc}) async {
     if (admin) {
       _message('إنشاء التقارير متاح لضباط الأمن والمشرفين؛ تستقبل الإدارة التقارير المرفوعة وتؤكد استلامها.');
@@ -63,11 +110,15 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     final key = GlobalKey<FormState>();
     final title = TextEditingController(text: old['title'] as String? ?? '');
     final body = TextEditingController(text: old['body'] as String? ?? '');
-    final employee = TextEditingController(text: old['employeeName'] as String? ?? '');
     String type = old['type'] as String? ?? (supervisor ? 'shift_summary' : 'security_incident');
     String priority = old['priority'] as String? ?? 'normal';
-    String destination = old['destination'] as String? ?? 'internal';
+    String destination = old['recipientUid'] != null ? 'specific_supervisor' : (old['destination'] as String? ?? (supervisor ? 'internal' : 'supervisor'));
+    String? selectedSupervisor = old['recipientUid'] as String?;
+    final supervisorsFuture = FirebaseFirestore.instance.collection('users')
+        .where('role', isEqualTo: 'supervisor')
+        .where('status', isEqualTo: 'active').get();
     bool busy = false;
+    final reportRef = doc?.reference ?? FirebaseFirestore.instance.collection('duty_reports').doc();
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, useSafeArea: true,
       builder: (sheet) => StatefulBuilder(builder: (ctx, refresh) => Padding(
@@ -92,14 +143,6 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
             TextFormField(controller: title, decoration: const InputDecoration(labelText: 'عنوان التقرير'),
               validator: (v) => v == null || v.trim().length < 4 ? 'أدخل عنوانًا واضحًا' : null),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: employee,
-              decoration: const InputDecoration(
-                labelText: 'اسم الموظف المعني بالتقرير (اختياري)',
-                helperText: 'اكتب اسم الشخص الذي يتناوله التقرير، إن وُجد',
-              ),
-            ),
-            const SizedBox(height: 12),
             TextFormField(controller: body, minLines: 4, maxLines: 8,
               decoration: const InputDecoration(labelText: 'تفاصيل التقرير والإجراء المتخذ', alignLabelWithHint: true),
               validator: (v) => v == null || v.trim().length < 10 ? 'أضف تفاصيل كافية' : null),
@@ -111,71 +154,162 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 DropdownMenuItem(value: 'important', child: Text('مهم')),
                 DropdownMenuItem(value: 'urgent', child: Text('عاجل')),
               ], onChanged: (v) { if (v != null) refresh(() => priority = v); }),
-            if (supervisor) ...[
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(value: destination,
-                decoration: const InputDecoration(labelText: 'جهة التقرير'),
-                items: const [
-                  DropdownMenuItem(value: 'internal', child: Text('داخلي للمشرفين')),
-                  DropdownMenuItem(value: 'admin', child: Text('رفع إلى الإدارة')),
-                ], onChanged: (v) { if (v != null) refresh(() => destination = v); }),
-            ],
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(value: destination,
+              decoration: const InputDecoration(labelText: 'إرسال إلى'),
+              items: [
+                const DropdownMenuItem(value: 'admin', child: Text('مدير الموقع')),
+                const DropdownMenuItem(value: 'supervisor', child: Text('المشرفين')),
+                const DropdownMenuItem(value: 'specific_supervisor', child: Text('مشرف معين')),
+                const DropdownMenuItem(value: 'all', child: Text('الجميع')),
+                if (supervisor) const DropdownMenuItem(value: 'internal', child: Text('حفظ داخلي')),
+              ], onChanged: doc != null ? null : (v) { if (v != null) refresh(() => destination = v); }),
+            if (destination == 'specific_supervisor')
+              FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                future: supervisorsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) return const Text('تعذر تحميل المشرفين');
+                  if (!snapshot.hasData) return const LinearProgressIndicator();
+                  final docs = snapshot.data!.docs;
+                  if (docs.isEmpty) return const Text('لا يوجد مشرفون نشطون');
+                  return DropdownButtonFormField<String>(
+                    value: docs.any((d) => d.id == selectedSupervisor) ? selectedSupervisor : null,
+                    decoration: const InputDecoration(labelText: 'اختر المشرف'),
+                    items: docs.map((d) => DropdownMenuItem(value: d.id,
+                      child: Text((d.data()['displayName'] ?? d.id).toString()))).toList(),
+                    onChanged: (v) => refresh(() => selectedSupervisor = v),
+                    validator: (v) => v == null ? 'اختر المشرف المستلم' : null,
+                  );
+                },
+              ),
             const SizedBox(height: 16),
             FilledButton.icon(onPressed: busy ? null : () async {
-              if (!key.currentState!.validate() || user == null) return;
+              if (busy) return;
+              if (!key.currentState!.validate()) {
+                _message('يرجى استكمال الحقول المطلوبة');
+                return;
+              }
+              final sender = user;
+              if (sender == null) {
+                _message('انتهت جلسة الدخول. سجل الدخول مجددًا.');
+                return;
+              }
+              if (destination == 'specific_supervisor' && selectedSupervisor == null) {
+                _message('اختر المشرف المستلم أولاً');
+                return;
+              }
               refresh(() => busy = true);
               try {
-                final ref = doc?.reference ?? FirebaseFirestore.instance.collection('duty_reports').doc();
+                final ref = reportRef;
                 final now = FieldValue.serverTimestamp();
                 if (doc == null) {
-                  final profileSnapshot = await FirebaseFirestore.instance.collection('users').doc(user!.uid).get();
+                  final profileSnapshot = await FirebaseFirestore.instance.collection('users').doc(sender.uid).get().timeout(const Duration(seconds: 15));
                   final profileData = profileSnapshot.data() ?? <String, dynamic>{};
-                  final profileName = (profileData['displayName'] as String? ?? user!.displayName ?? '').trim();
+                  final profileName = (profileData['displayName'] as String? ?? sender.displayName ?? '').trim();
                   final profilePhone = (profileData['phone'] as String? ?? '').trim();
-                  await ref.set({
-                    'reportId': ref.id, 'type': type, 'title': title.text.trim(),
-                    'body': body.text.trim(), 'employeeName': employee.text.trim(),
-                    'priority': priority, 'destination': widget.userRole == 'security_officer' ? 'supervisor' : destination,
-                    'status': widget.userRole == 'security_officer' ? 'submitted' : (destination == 'admin' ? 'forwarded' : 'saved'),
-                    'createdBy': user!.uid, 'createdByEmail': user!.email ?? '',
-                    'createdByName': profileName.isEmpty ? 'غير مسجل' : profileName,
-                    'createdByPhone': profilePhone,
-                    'createdByRole': widget.userRole, 'createdAt': now, 'updatedAt': now,
+                  final reportYear = DateTime.now().year;
+                  final counterRef = FirebaseFirestore.instance.collection('system_counters').doc('duty_reports_$reportYear');
+                  await FirebaseFirestore.instance.runTransaction((transaction) async {
+                    final counterSnapshot = await transaction.get(counterRef);
+                    final currentValue = (counterSnapshot.data()?['value'] as num?)?.toInt() ?? 0;
+                    final nextValue = currentValue + 1;
+                    if (nextValue > 9999) throw StateError('تم بلوغ الحد الأقصى للأرقام التسلسلية لهذه السنة.');
+                    final reportNumber = 'ZGH-$reportYear-${nextValue.toString().padLeft(4, '0')}';
+                    transaction.set(counterRef, {'value': nextValue, 'updatedAt': FieldValue.serverTimestamp()});
+                    transaction.set(ref, {
+                      'reportId': ref.id, 'reportNumber': reportNumber,
+                      'type': type, 'title': title.text.trim(), 'body': body.text.trim(),
+                      'priority': priority,
+                      'destination': destination == 'specific_supervisor' ? 'supervisor' : destination,
+                      'recipientUid': destination == 'specific_supervisor' ? selectedSupervisor : null,
+                      'status': destination == 'admin' || destination == 'all' ? 'forwarded' : destination == 'internal' ? 'saved' : 'submitted',
+                      'createdBy': sender.uid, 'createdByEmail': sender.email ?? '',
+                      'createdByName': profileName.isEmpty ? 'غير مسجل' : profileName,
+                      'createdByPhone': profilePhone, 'createdByRole': widget.userRole,
+                      'createdAt': now, 'updatedAt': now,
+                    });
                   });
+
                 } else {
-                  await ref.update({'title': title.text.trim(), 'body': body.text.trim(),
-                    'employeeName': employee.text.trim(), 'priority': priority,
-                    'updatedAt': now});
+                  final previous = doc.data() ?? <String, dynamic>{};
+                  final historyRef = ref.collection('edit_history').doc();
+                  final batch = FirebaseFirestore.instance.batch();
+                  batch.set(historyRef, {
+                    'historyId': historyRef.id,
+                    'editedBy': sender.uid,
+                    'editedAt': FieldValue.serverTimestamp(),
+                    'previousTitle': previous['title'] ?? '',
+                    'previousBody': previous['body'] ?? '',
+                    'previousPriority': previous['priority'] ?? 'normal',
+                  });
+                  batch.update(ref, {
+                    'title': title.text.trim(),
+                    'body': body.text.trim(),
+                    'priority': priority,
+                    'lastEditedAt': now,
+                    'lastEditHistoryId': historyRef.id,
+                    'updatedAt': now,
+                    'editCount': (previous['editCount'] is int ? previous['editCount'] as int : 0) + 1,
+                  });
+                  await batch.commit();
                 }
+                // The report is saved. Notification delivery must not block the form.
+                final reportTitle = title.text.trim();
+                final target = destination;
+                final targetUid = selectedSupervisor;
                 if (ctx.mounted) Navigator.pop(sheet);
-                _message(doc == null ? 'تم حفظ التقرير' : 'تم تحديث التقرير');
+                _message(doc != null ? 'تم تحديث التقرير' : target == 'internal' ? 'تم حفظ التقرير الداخلي' : 'تم إرسال التقرير إلى الجهة المحددة');
+                if (doc == null) {
+                  if (target == 'supervisor' || target == 'specific_supervisor' || target == 'all') {
+                    unawaited(_notifyReportRecipients(reportId: ref.id, recipientRole: 'supervisor',
+                      reportTitle: reportTitle, recipientUid: target == 'specific_supervisor' ? targetUid : null));
+                  }
+                  if (target == 'admin' || target == 'all') {
+                    unawaited(_notifyReportRecipients(reportId: ref.id, recipientRole: 'admin', reportTitle: reportTitle));
+                  }
+                }
               } on FirebaseException catch (e) {
-                refresh(() => busy = false);
+                if (ctx.mounted) refresh(() => busy = false);
                 _message(e.code == 'permission-denied' ? 'قواعد الأمان لا تسمح بهذه العملية؛ يجب نشر قواعد Firestore الجديدة.' : 'تعذر الحفظ (${e.code})');
               } catch (_) {
-                refresh(() => busy = false);
-                _message('تعذر حفظ التقرير. تحقق من الاتصال.');
+                if (ctx.mounted) refresh(() => busy = false);
+                _message('تعذر حفظ التقرير. تحقق من الاتصال ثم أعد المحاولة.');
               }
             }, icon: const Icon(Icons.save_rounded),
-              label: Text(busy ? 'جارٍ الحفظ...' : 'حفظ التقرير'),
+              label: Text(busy ? 'جارٍ الحفظ...' : doc != null ? 'حفظ التعديل' : supervisor && destination == 'internal' ? 'حفظ التقرير الداخلي' : 'إرسال التقرير'),
               style: FilledButton.styleFrom(backgroundColor: teal, foregroundColor: Colors.white)),
           ],
         ))),
       )),
     );
-    title.dispose(); body.dispose(); employee.dispose();
+    title.dispose(); body.dispose();
   }
+
+  bool _withinOwnerActionWindow(Map<String, dynamic> d) {
+    final created = d['createdAt'];
+    if (created is! Timestamp) return false;
+    return DateTime.now().isBefore(
+      created.toDate().add(const Duration(minutes: 10)),
+    );
+  }
+
+  bool _hasBeenReviewed(Map<String, dynamic> d) =>
+      d['reviewedAt'] is Timestamp ||
+      d['adminReadAt'] is Timestamp ||
+      d['adminConfirmedAt'] is Timestamp ||
+      d['status'] == 'acknowledged';
 
   bool _canEdit(Map<String, dynamic> d) =>
       d['createdBy'] == user?.uid &&
-      !(d['destination'] == 'admin' &&
-          (d['status'] == 'forwarded' || d['status'] == 'acknowledged'));
+      d['deletedForEveryone'] != true &&
+      _withinOwnerActionWindow(d) &&
+      !_hasBeenReviewed(d);
 
   // Deletion follows role and report status: admins can remove reports addressed
   // to them; supervisors can remove submitted supervisor reports and their own eligible reports.
   bool _canDelete(Map<String, dynamic> d) {
     if (admin) {
-      return d['destination'] == 'admin' &&
+      return (d['destination'] == 'admin' || d['destination'] == 'all') &&
           (d['status'] == 'forwarded' || d['status'] == 'acknowledged');
     }
     if (supervisor) {
@@ -190,6 +324,69 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     return d['createdBy'] == user?.uid &&
         d['destination'] == 'internal' &&
         d['status'] == 'saved';
+  }
+
+  bool _canDeleteForEveryone(Map<String, dynamic> d) =>
+      d['createdBy'] == user?.uid &&
+      d['deletedForEveryone'] != true &&
+      _withinOwnerActionWindow(d) &&
+      !_hasBeenReviewed(d);
+
+  Future<void> _deleteForEveryone(
+      DocumentSnapshot<Map<String, dynamic>> doc) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف التقرير لدى الجميع؟'),
+        content: const Text(
+          'سيختفي محتوى التقرير عن جميع المستلمين، وسيظهر لهم إشعار بأنه تم حذف التقرير. ستبقى نسخة توثيقية محفوظة لدى النظام. هذا الخيار متاح خلال 10 دقائق من الإرسال وقبل المراجعة.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف لدى الجميع'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || user == null) return;
+    try {
+      final data = doc.data() ?? <String, dynamic>{};
+      final archiveRef = doc.reference.collection('deletion_archive').doc();
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(archiveRef, {
+        'archiveId': archiveRef.id,
+        'reportId': doc.id,
+        'title': data['title'] ?? '',
+        'body': data['body'] ?? '',
+        'priority': data['priority'] ?? 'normal',
+        'createdBy': data['createdBy'] ?? '',
+        'archivedBy': user!.uid,
+        'archivedAt': FieldValue.serverTimestamp(),
+      });
+      batch.update(doc.reference, {
+        'title': '[تم حذف التقرير]',
+        'body': '',
+        'deletedForEveryone': true,
+        'deletedAt': FieldValue.serverTimestamp(),
+        'deletedBy': user!.uid,
+        'deletionArchiveId': archiveRef.id,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
+      _message('تم حذف التقرير لدى الجميع مع حفظ نسخة توثيقية لدى الإدارة.');
+    } on FirebaseException catch (e) {
+      _message(
+        e.code == 'permission-denied'
+            ? 'انتهت مهلة الحذف أو تمت مراجعة التقرير، أو لم تسمح قواعد Firestore بالعملية.'
+            : 'تعذر حذف التقرير لدى الجميع (${e.code}).',
+      );
+    }
   }
 
   bool _isHiddenForCurrentUser(Map<String, dynamic> d) =>
@@ -289,184 +486,190 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   String _shapeArabic(String value) => ArabicReshaper.instance.reshape(value);
 
   Future<File> _pdf(Map<String, dynamic> d) async {
-    final regular = await PdfGoogleFonts.cairoRegular(), bold = await PdfGoogleFonts.cairoBold();
+    final regular = await PdfGoogleFonts.cairoRegular();
+    final bold = await PdfGoogleFonts.cairoBold();
     final pdf = pw.Document();
-    final ts = d['createdAt'] is Timestamp ? (d['createdAt'] as Timestamp).toDate() : DateTime.now();
+    final createdAt = d['createdAt'];
+    final ts = createdAt is Timestamp ? createdAt.toDate() : DateTime.now();
     final typeLabel = switch (d['type']) {
       'security_incident' => 'حادث أو ملاحظة أمنية',
       'shift_summary' => 'تقرير سير المناوبة',
       'technical_note' => 'ملاحظة فنية',
       'recommendation_positive' => 'توصية إيجابية',
       'recommendation_concern' => 'ملاحظة مهنية سرية',
-      _ => 'تقرير مناوبة',
+      _ => (d['title'] as String? ?? 'تقرير مناوبة'),
     };
     final priorityLabel = switch (d['priority']) {
-      'urgent' => 'عاجل',
-      'important' => 'مهم',
-      _ => 'عادي',
+      'urgent' => 'عاجل', 'important' => 'مهم', _ => 'عادي',
     };
-    final senderName =
-        (d['createdByName'] as String? ?? '').trim().isNotEmpty
-            ? (d['createdByName'] as String).trim()
-            : 'غير مسجل';
-    final senderRole = d['createdByRole'] == 'supervisor'
-        ? 'مشرف'
-        : d['createdByRole'] == 'security_officer'
-            ? 'ضابط أمن'
-            : 'مستخدم النظام';
-    var reviewerName = (d['reviewedByName'] as String? ?? '').trim();
-    final reviewerUid = (d['reviewedBy'] as String? ?? '').trim();
-    if (reviewerName.isEmpty && reviewerUid.isNotEmpty) {
-      try {
-        final reviewerDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(reviewerUid)
-            .get();
-        reviewerName = (reviewerDoc.data()?['displayName'] as String? ?? '').trim();
-      } catch (_) {
-        // Keep the explicit unavailable label; never substitute the report author.
-      }
+    final destinationLabel = switch (d['destination']) {
+      'admin' => 'مدير الموقع', 'all' => 'الجميع',
+      'supervisor' => d['recipientUid'] != null ? 'مشرف معين' : 'المشرفون',
+      _ => 'داخلي',
+    };
+    final location = (d['locationName'] ?? d['location'] ?? '').toString().trim();
+    final locationLabel = location.isEmpty ? 'غير محدد' : location;
+    final reportTitle = (d['title'] as String? ?? '').trim();
+    final senderName = (d['createdByName'] as String? ?? '').trim().isNotEmpty
+        ? (d['createdByName'] as String).trim() : 'غير مسجل';
+    final reference = (d['reportNumber'] as String? ?? '').trim().isNotEmpty
+        ? (d['reportNumber'] as String).trim()
+        : (d['reportId'] as String? ?? '').trim();
+    final bodyText = (d['body'] as String? ?? '').trim();
+
+    // Split long descriptions into bounded table rows so the details frame can
+    // continue safely across pages without shrinking the font or clipping text.
+    final bodyChunks = <String>[];
+    var remainingBody = bodyText;
+    while (remainingBody.length > 650) {
+      var splitAt = remainingBody.lastIndexOf(' ', 650);
+      if (splitAt < 300) splitAt = 650;
+      bodyChunks.add(remainingBody.substring(0, splitAt).trim());
+      remainingBody = remainingBody.substring(splitAt).trim();
     }
-    final supervisorName = d['createdByRole'] == 'supervisor'
-        ? senderName
-        : reviewerName;
-    final supervisorStamp = supervisorName.isEmpty
-        ? ''
-        : d['createdByRole'] == 'supervisor'
-            ? 'توقيع المشرف كاتب التقرير: $supervisorName'
-            : 'رُفع إلى الإدارة واعتمده المشرف: $supervisorName';
+    if (remainingBody.isNotEmpty || bodyChunks.isEmpty) {
+      bodyChunks.add(remainingBody);
+    }
+
+    const navy = PdfColor.fromInt(0xFF0B2A55);
+    const lightGrey = PdfColor.fromInt(0xFFD0D0D0);
+    const paleOrange = PdfColor.fromInt(0xFFFFE8CC);
+
+    pw.Widget rtlText(String value, {
+      double size = 12,
+      bool isBold = false,
+      PdfColor? color,
+      pw.TextAlign align = pw.TextAlign.right,
+    }) => pw.Text(
+      _shapeArabic(value),
+      textDirection: pw.TextDirection.rtl,
+      textAlign: align,
+      style: pw.TextStyle(
+        font: isBold ? bold : regular,
+        fontSize: size,
+        color: color ?? PdfColors.black,
+      ),
+    );
+
+    final reportTable = pw.Directionality(
+      textDirection: pw.TextDirection.rtl,
+      child: pw.Table(
+        border: pw.TableBorder.all(color: lightGrey, width: 0.8),
+        columnWidths: const {0: pw.FlexColumnWidth(1), 1: pw.FlexColumnWidth(1)},
+        children: [
+          pw.TableRow(children: [
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('النوع: $typeLabel'),
+            ),
+            pw.Container(
+              color: d['priority'] == 'important' ? paleOrange : PdfColors.white,
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الأولوية: $priorityLabel', isBold: d['priority'] == 'important'),
+            ),
+          ]),
+          pw.TableRow(children: [
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('التاريخ: ${DateFormat('yyyy/MM/dd').format(ts)}'),
+            ),
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الوقت: ${DateFormat('HH:mm').format(ts)}'),
+            ),
+          ]),
+          pw.TableRow(children: [
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الجهة: $destinationLabel'),
+            ),
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+              child: rtlText('الموقع: $locationLabel'),
+            ),
+          ]),
+        ],
+      ),
+    );
+
+    final detailsBox = pw.Table(
+      border: pw.TableBorder(
+        left: pw.BorderSide(color: lightGrey, width: 0.8),
+        right: pw.BorderSide(color: lightGrey, width: 0.8),
+        top: pw.BorderSide(color: lightGrey, width: 0.8),
+        bottom: pw.BorderSide(color: lightGrey, width: 0.8),
+      ),
+      children: bodyChunks.map((chunk) => pw.TableRow(children: [
+        pw.Padding(
+          padding: const pw.EdgeInsets.all(10),
+          child: rtlText(chunk, size: 12),
+        ),
+      ])).toList(),
+    );
+
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(
+        18 * PdfPageFormat.mm, 15 * PdfPageFormat.mm,
+        18 * PdfPageFormat.mm, 15 * PdfPageFormat.mm,
+      ),
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
-      build: (_) => [
-        pw.Directionality(
-          textDirection: pw.TextDirection.rtl,
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      textDirection: pw.TextDirection.rtl,
+      footer: (context) => pw.Column(
+        mainAxisSize: pw.MainAxisSize.min,
+        children: [
+          pw.Container(height: 0.7, color: lightGrey),
+          pw.SizedBox(height: 5),
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                children: [
-                  pw.Text(
-                    _shapeArabic('مستشفى الزرقاء الحكومي'),
-                    textAlign: pw.TextAlign.right,
-                    style: pw.TextStyle(
-                      font: bold, fontSize: 20, color: PdfColors.black,
-                    ),
-                  ),
-                  pw.SizedBox(height: 3),
-                  pw.Text(
-                    _shapeArabic('الصخرة للخدمات والاستشارات الأمنية — Rock'),
-                    textAlign: pw.TextAlign.right,
-                    style: pw.TextStyle(
-                      font: bold, fontSize: 11, color: PdfColors.grey700,
-                    ),
-                  ),
-                ],
-              ),
-              pw.SizedBox(height: 7),
-              pw.Container(height: 1.3, color: PdfColors.black),
-              pw.SizedBox(height: 10),
-              pw.Text(
-                _shapeArabic(d['title'] as String? ?? 'تقرير المناوبة'),
-                textAlign: pw.TextAlign.right,
-                style: pw.TextStyle(
-                  font: bold, fontSize: 15, color: PdfColors.black,
-                ),
-              ),
-              pw.SizedBox(height: 16),
-              pw.Container(
-                padding: const pw.EdgeInsets.all(10),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColors.grey400),
-                  borderRadius: pw.BorderRadius.circular(5),
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                  children: [
-                    pw.Text(_shapeArabic('نوع التقرير: $typeLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('الأولوية: $priorityLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('التاريخ والوقت: ${DateFormat('yyyy/MM/dd  HH:mm').format(ts)}'),
-                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('كاتب التقرير: $senderName — $senderRole'),
-                      style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone'] ?? 'غير مسجل'}'),
-                      style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.black)),
-                    if ((d['employeeName'] as String? ?? '').trim().isNotEmpty) ...[
-                      pw.SizedBox(height: 5),
-                      pw.Text(_shapeArabic('الموظف المعني بالتقرير: ${d['employeeName']}'),
-                        style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.black)),
-                    ] else ...[
-                      pw.SizedBox(height: 5),
-                      pw.Text(_shapeArabic('الموظف المعني: لم يُحدد في التقرير'),
-                        style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.grey700)),
-                    ],
-                  ],
-                ),
-              ),
-              pw.SizedBox(height: 18),
-              pw.Text(_shapeArabic('تفاصيل التقرير'),
-                style: pw.TextStyle(font: bold, fontSize: 13, color: PdfColors.black)),
-              pw.SizedBox(height: 7),
-              pw.Text(_shapeArabic(d['body'] as String? ?? ''),
-                style: pw.TextStyle(font: regular, fontSize: 12, lineSpacing: 4, color: PdfColors.black)),
-              pw.SizedBox(height: 18),
-              pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
-              pw.SizedBox(height: 26),
-              pw.Container(
-                padding: const pw.EdgeInsets.all(12),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(
-                    color: d['createdByRole'] == 'supervisor'
-                        ? PdfColors.blueGrey700
-                        : PdfColors.grey600,
-                    width: 1.4,
-                  ),
-                  borderRadius: pw.BorderRadius.circular(7),
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                  children: [
-                    pw.Text(_shapeArabic('بيانات الاعتماد والتوثيق'),
-                      style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
-                    pw.SizedBox(height: 8),
-                    pw.Text(_shapeArabic('أُعدّ التقرير بواسطة: $senderName ($senderRole)'),
-                      style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.black)),
-                    if (supervisorStamp.isNotEmpty) ...[
-                      pw.SizedBox(height: 8),
-                      pw.Container(
-                        padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                        decoration: pw.BoxDecoration(
-                          border: pw.Border.all(color: PdfColors.blueGrey700, width: 1.2),
-                          borderRadius: pw.BorderRadius.circular(5),
-                        ),
-                        child: pw.Text(_shapeArabic(supervisorStamp),
-                          textAlign: pw.TextAlign.center,
-                          style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.blueGrey900)),
-                      ),
-                    ] else if (d['createdByRole'] == 'security_officer') ...[
-                      pw.SizedBox(height: 6),
-                      pw.Text(_shapeArabic('حالة التقرير: مقدم للمراجعة الإشرافية'),
-                        style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.grey700)),
-                    ],
-                    pw.SizedBox(height: 7),
-                    pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                      style: pw.TextStyle(font: regular, fontSize: 9, color: PdfColors.grey700)),
-                  ],
-                ),
-              ),
+              rtlText('صفحة ${context.pageNumber} من ${context.pagesCount}',
+                  size: 9, align: pw.TextAlign.left),
+              rtlText('سري', size: 9),
             ],
+          ),
+        ],
+      ),
+      build: (context) => [
+        rtlText('مستشفى الزرقاء الحكومي', size: 18, isBold: true, color: navy),
+        pw.SizedBox(height: 3),
+        rtlText('شركة الصخرة للخدمات والاستشارات الأمنية', size: 12, color: navy),
+        pw.SizedBox(height: 8),
+        pw.Container(height: 1.2, color: navy),
+        pw.SizedBox(height: 17),
+        rtlText(reportTitle.isEmpty ? typeLabel : reportTitle, size: 16, isBold: true, align: pw.TextAlign.center),
+        pw.SizedBox(height: 4),
+        rtlText(reference, size: 11, color: PdfColors.grey700, align: pw.TextAlign.center),
+        pw.SizedBox(height: 20),
+        rtlText('بيانات التقرير', size: 13, isBold: true, color: navy),
+        pw.SizedBox(height: 7),
+        reportTable,
+        pw.SizedBox(height: 20),
+        rtlText('تفاصيل التقرير', size: 13, isBold: true, color: navy),
+        pw.SizedBox(height: 7),
+        detailsBox,
+        pw.SizedBox(height: 12),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Container(
+            width: 245,
+            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: pw.BoxDecoration(border: pw.Border.all(color: lightGrey, width: 0.8)),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                rtlText('ضابط الأمن', size: 12, isBold: true, align: pw.TextAlign.center),
+                pw.SizedBox(height: 7),
+                rtlText(senderName, size: 12, align: pw.TextAlign.center),
+                pw.SizedBox(height: 7),
+                rtlText('التوقيع: ............', size: 12, align: pw.TextAlign.center),
+              ],
+            ),
           ),
         ),
       ],
     ));
+
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory('${dir.path}/تقارير_المناوبة');
     if (!await folder.exists()) await folder.create(recursive: true);
@@ -614,6 +817,13 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         'reviewedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      if (forward) {
+        await _notifyReportRecipients(
+          reportId: doc.id,
+          recipientRole: 'admin',
+          reportTitle: (doc.data()?['title'] ?? 'تقرير').toString(),
+        );
+      }
       _message(forward ? 'تم رفع التقرير للإدارة' : 'تم إبقاء التقرير ضمن التقارير الداخلية');
     } on FirebaseException catch (e) { _message('تعذر تحديث التقرير (${e.code}).'); }
   }
@@ -684,7 +894,15 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               .where((doc) => !_isHiddenForCurrentUser(doc.data()))
               .where((doc) {
                 final d = doc.data();
-                return matchesSearchText(_searchTerm, [d['title'], d['body'], d['createdByName'], d['createdByPhone'], d['createdByEmail'], d['employeeName'], d['locationName'], d['reportId']]);
+                final target = d['recipientUid'] as String?;
+                if (target != null && target.isNotEmpty && target != user?.uid && d['createdBy'] != user?.uid) return false;
+                if (admin && d['destination'] != 'admin' && d['destination'] != 'all') return false;
+                if (supervisor && d['createdBy'] != user?.uid && d['destination'] == 'admin') return false;
+                return true;
+              })
+              .where((doc) {
+                final d = doc.data();
+                return matchesSearchText(_searchTerm, [d['title'], d['body'], d['createdByName'], d['createdByPhone'], d['createdByEmail'], d['locationName'], d['reportId']]);
               })
               .toList()
             ..sort((a, b) {
@@ -694,7 +912,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               return 0;
             });
           return Column(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 4), child: AppSearchField(hint: 'ابحث بعنوان التقرير أو اسم الموظف أو الهاتف أو الموقع...', onChanged: (v) => setState(() => _searchTerm = v))),
+            Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 4), child: AppSearchField(hint: 'ابحث بعنوان التقرير أو اسم الكاتب أو الهاتف أو الموقع...', onChanged: (v) => setState(() => _searchTerm = v))),
             if (admin)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
@@ -789,29 +1007,19 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                         d['title'] as String? ?? 'تقرير',
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 17, height: 1.3, fontWeight: FontWeight.w900, color: navy),
+                        style: const TextStyle(fontSize: 20, height: 1.4, fontWeight: FontWeight.w800, color: navy),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'كاتب التقرير: ${senderName.isNotEmpty ? senderName : (d['createdByEmail'] as String? ?? 'الاسم غير متاح')}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF173653)),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF173653)),
                       ),
                       Text(
                         d['createdByRole'] == 'supervisor' ? 'صفة الكاتب: مشرف' : 'صفة الكاتب: ضابط أمن',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF526579), fontWeight: FontWeight.w600),
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF526579), fontWeight: FontWeight.w600),
                       ),
-                      if ((d['employeeName'] as String? ?? '').trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            'الموظف المعني: ${d['employeeName']}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF087E78), fontWeight: FontWeight.w800),
-                          ),
-                        ),
                       _reviewerIdentity(d),
                       if (senderPhone.isNotEmpty)
                         Text('هاتف الكاتب: $senderPhone', style: const TextStyle(fontSize: 11, color: Color(0xFF65788A))),
@@ -823,14 +1031,16 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   ]),
                   const SizedBox(height: 12),
                   Text(
-                    d['body'] as String? ?? '',
+                    d['deletedForEveryone'] == true
+                        ? 'تم حذف هذا التقرير بواسطة صاحبه.'
+                        : d['body'] as String? ?? '',
                     maxLines: 5,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, height: 1.75, color: Color(0xFF172B45), fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 17, height: 1.8, color: Color(0xFF172B45), fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'الحالة: $status',
+                    'الجهة: ${d['destination'] == 'all' ? 'الجميع' : d['destination'] == 'admin' ? 'مدير الموقع' : d['recipientUid'] != null ? 'مشرف معين' : 'المشرفون'}  •  الحالة: $status',
                     style: const TextStyle(fontWeight: FontWeight.w800, color: navy),
                   ),
                   const SizedBox(height: 6),
@@ -889,40 +1099,51 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     runSpacing: 8,
                     alignment: WrapAlignment.start,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await _markReportRead(doc);
-                          await _previewReport(d);
-                        },
-                        icon: const Icon(Icons.visibility_outlined),
-                        label: const Text('عرض التقرير'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _pdfAction(d, true),
-                        icon: const Icon(Icons.share_outlined),
-                        label: const Text('مشاركة'),
-                      ),
-                      if (_canEdit(d))
+                      if (d['deletedForEveryone'] != true)
                         OutlinedButton.icon(
-                          onPressed: () => _compose(doc: doc),
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('تعديل'),
+                          onPressed: () async {
+                            await _markReportRead(doc);
+                            await _previewReport(d);
+                          },
+                          icon: const Icon(Icons.visibility_outlined),
+                          label: const Text('عرض التقرير'),
                         ),
-                      if (_canDelete(d))
+                      if (d['deletedForEveryone'] != true)
                         OutlinedButton.icon(
-                          onPressed: () => _delete(doc),
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          label: Text(admin ? 'حذف التقرير' : supervisor && d['createdBy'] != user?.uid ? 'حذف التقرير الوارد' : 'حذف التقرير'),
+                          onPressed: () => _pdfAction(d, true),
+                          icon: const Icon(Icons.share_outlined),
+                          label: const Text('مشاركة'),
                         ),
-                      if (!_isHiddenForCurrentUser(d))
-                        OutlinedButton.icon(
-                          onPressed: () => _hideFromMyList(doc),
-                          icon: const Icon(Icons.remove_circle_outline),
-                          label: const Text('إزالة من قائمتي'),
-                        ),
+                      if (d['deletedForEveryone'] != true) ...[
+                        if (_canEdit(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _compose(doc: doc),
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('تعديل'),
+                          ),
+                        if (_canDeleteForEveryone(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _deleteForEveryone(doc),
+                            icon: const Icon(Icons.delete_sweep_outlined, color: Colors.red),
+                            label: const Text('حذف لدى الجميع'),
+                          ),
+                        if (_canDelete(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _delete(doc),
+                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            label: Text(admin ? 'حذف التقرير' : supervisor && d['createdBy'] != user?.uid ? 'حذف التقرير الوارد' : 'حذف التقرير'),
+                          ),
+                        if (!_isHiddenForCurrentUser(d))
+                          OutlinedButton.icon(
+                            onPressed: () => _hideFromMyList(doc),
+                            icon: const Icon(Icons.remove_circle_outline),
+                            label: const Text('إزالة من قائمتي'),
+                          ),
+                      ],
                     ],
                   ),
                   if (supervisor &&
+                      d['deletedForEveryone'] != true &&
                       d['createdByRole'] == 'security_officer' &&
                       d['status'] == 'submitted') ...[
                     const SizedBox(height: 10),

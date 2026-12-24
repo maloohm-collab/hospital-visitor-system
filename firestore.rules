@@ -340,39 +340,70 @@ service cloud.firestore {
         && resource.data.exitAt is timestamp;
     }
 
+    // Yearly sequence counters used to issue unique ZGH report numbers.
+    match /system_counters/{counterId} {
+      allow get: if isActiveUser()
+        && counterId.matches('duty_reports_[0-9][0-9][0-9][0-9]');
+      allow list, delete: if false;
+      allow create: if isActiveUser()
+        && counterId.matches('duty_reports_[0-9][0-9][0-9][0-9]')
+        && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
+        && request.resource.data.value == 1
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isActiveUser()
+        && counterId.matches('duty_reports_[0-9][0-9][0-9][0-9]')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value', 'updatedAt'])
+        && request.resource.data.value is int
+        && request.resource.data.value == resource.data.value + 1
+        && request.resource.data.updatedAt == request.time;
+    }
+
     match /duty_reports/{reportId} {
       // Security officers may submit only their own incident/shift reports to the supervisor.
       // Supervisors may create internal reports or reports explicitly forwarded to administration.
       allow create: if isActiveUser()
         && request.resource.data.keys().hasOnly([
-          'reportId', 'type', 'title', 'body', 'employeeName', 'priority',
-          'destination', 'status', 'createdBy', 'createdByEmail', 'createdByName', 'createdByPhone',
+          'reportId', 'reportNumber', 'type', 'title', 'body', 'priority',
+          'destination', 'recipientUid', 'status', 'createdBy', 'createdByEmail', 'createdByName', 'createdByPhone',
           'createdByRole', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
-          'reportId', 'type', 'title', 'body', 'employeeName', 'priority',
+          'reportId', 'reportNumber', 'type', 'title', 'body', 'priority',
           'destination', 'status', 'createdBy', 'createdByEmail', 'createdByName', 'createdByPhone',
           'createdByRole', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.reportId == reportId
-        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.reportNumber is string
+        && request.resource.data.reportNumber.matches('ZGH-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]')
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 4
         && request.resource.data.body is string
         && request.resource.data.body.size() >= 10
-        && request.resource.data.employeeName is string
         && request.resource.data.createdByName is string
         && request.resource.data.createdByPhone is string
         && request.resource.data.priority in ['normal', 'important', 'urgent']
+        // Optional direct recipient: null means all supervisors; otherwise it must be an active supervisor.
+        && (
+          !request.resource.data.keys().hasAny(['recipientUid'])
+          || request.resource.data.recipientUid == null
+          || (
+            request.resource.data.recipientUid is string
+            && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid))
+            && get(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.status == 'active'
+            && get(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.role == 'supervisor'
+          )
+        )
         && (
           (
             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
             && request.resource.data.createdByRole == 'security_officer'
             && request.resource.data.type == 'security_incident'
-            && request.resource.data.destination == 'supervisor'
-            && request.resource.data.status == 'submitted'
+            && request.resource.data.destination in ['supervisor', 'admin', 'all']
+            && request.resource.data.status == (
+              request.resource.data.destination in ['admin', 'all'] ? 'forwarded' : 'submitted'
+            )
           )
           ||
           (
@@ -382,8 +413,11 @@ service cloud.firestore {
               'security_incident', 'shift_summary', 'technical_note',
               'recommendation_positive', 'recommendation_concern'
             ]
-            && request.resource.data.destination in ['internal', 'admin']
-            && request.resource.data.status == (request.resource.data.destination == 'admin' ? 'forwarded' : 'saved')
+            && request.resource.data.destination in ['internal', 'supervisor', 'admin', 'all']
+            && request.resource.data.status == (
+              request.resource.data.destination == 'internal' ? 'saved' :
+              request.resource.data.destination in ['admin', 'all'] ? 'forwarded' : 'submitted'
+            )
           )
         );
 
@@ -394,7 +428,7 @@ service cloud.firestore {
         || isActiveSupervisor()
         || (
           isActiveAdmin()
-          && resource.data.destination == 'admin'
+          && resource.data.destination in ['admin', 'all']
           && resource.data.status in ['forwarded', 'acknowledged']
         )
       );
@@ -404,6 +438,7 @@ service cloud.firestore {
         isActiveSupervisor()
         && resource.data.createdByRole == 'security_officer'
         && resource.data.status == 'submitted'
+        && resource.data.get('deletedForEveryone', false) == false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'destination', 'reviewedBy', 'reviewedByName', 'reviewedAt', 'updatedAt'
         ])
@@ -420,24 +455,59 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time
       );
 
-      // A report owner may edit only the text fields; routing and review state stay protected.
+      // Owners may correct a sent report for ten minutes, until its first review.
+      // Every edit is accompanied by an immutable edit_history record in the same batch.
       allow update: if isActiveUser()
         && resource.data.createdBy == request.auth.uid
-        && !(resource.data.destination == 'admin' && resource.data.status in ['forwarded', 'acknowledged'])
+        && resource.data.get('deletedForEveryone', false) == false
+        && resource.data.createdAt is timestamp
+        && request.time < resource.data.createdAt + duration.value(10, 'm')
+        && !resource.data.keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+        && resource.data.status != 'acknowledged'
         && !(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
           && resource.data.type == 'shift_summary')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'body', 'employeeName', 'priority', 'updatedAt'
+          'title', 'body', 'priority', 'updatedAt',
+          'lastEditedAt', 'lastEditHistoryId', 'editCount'
         ])
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 4
         && request.resource.data.body is string
         && request.resource.data.body.size() >= 10
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastEditedAt == request.time
+        && request.resource.data.lastEditHistoryId is string
+        && existsAfter(/databases/$(database)/documents/duty_reports/$(reportId)/edit_history/$(request.resource.data.lastEditHistoryId))
+        && getAfter(/databases/$(database)/documents/duty_reports/$(reportId)/edit_history/$(request.resource.data.lastEditHistoryId)).data.editedBy == request.auth.uid
+        && request.resource.data.editCount is int
+        && request.resource.data.editCount == resource.data.get('editCount', 0) + 1;
+
+      // Keep the official copy while hiding its content from all recipients.
+      allow update: if isActiveUser()
+        && resource.data.createdBy == request.auth.uid
+        && resource.data.get('deletedForEveryone', false) == false
+        && resource.data.createdAt is timestamp
+        && request.time < resource.data.createdAt + duration.value(10, 'm')
+        && !resource.data.keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+        && resource.data.status != 'acknowledged'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'body', 'deletedForEveryone',
+          'deletedAt', 'deletedBy', 'deletionArchiveId', 'updatedAt'
+        ])
+        && request.resource.data.title == '[تم حذف التقرير]'
+        && request.resource.data.body == ''
+        && request.resource.data.deletedForEveryone == true
+        && request.resource.data.deletedAt == request.time
+        && request.resource.data.deletedBy == request.auth.uid
+        && request.resource.data.deletionArchiveId is string
+        && existsAfter(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId))
+        && getAfter(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId)).data.archivedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time;
 
       // Administration records the first time it opens a forwarded report.
       allow update: if isActiveAdmin()
-        && resource.data.destination == 'admin'
+        && resource.data.get('deletedForEveryone', false) == false
+        && resource.data.destination in ['admin', 'all']
         && resource.data.status in ['forwarded', 'acknowledged']
         && !resource.data.keys().hasAny(['adminReadAt'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['adminReadAt'])
@@ -445,7 +515,8 @@ service cloud.firestore {
 
       // Administration can confirm receipt of a report forwarded by a supervisor.
       allow update: if isActiveAdmin()
-        && resource.data.destination == 'admin'
+        && resource.data.get('deletedForEveryone', false) == false
+        && resource.data.destination in ['admin', 'all']
         && resource.data.status == 'forwarded'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'adminConfirmedBy', 'adminConfirmedAt', 'updatedAt'
@@ -498,7 +569,7 @@ service cloud.firestore {
         )
         || (
           isActiveAdmin()
-          && resource.data.destination == 'admin'
+          && resource.data.destination in ['admin', 'all']
           && resource.data.status in ['forwarded', 'acknowledged']
         )
         || (
@@ -507,6 +578,64 @@ service cloud.firestore {
           && resource.data.status == 'saved'
         )
       );
+
+      match /edit_history/{historyId} {
+        function parentReport() {
+          return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
+        }
+        allow create: if isActiveUser()
+          && parentReport().createdBy == request.auth.uid
+          && parentReport().createdAt is timestamp
+          && request.time < parentReport().createdAt + duration.value(10, 'm')
+          && !parentReport().keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+          && request.resource.data.keys().hasOnly([
+            'historyId', 'editedBy', 'editedAt', 'previousTitle',
+            'previousBody', 'previousPriority'
+          ])
+          && request.resource.data.keys().hasAll([
+            'historyId', 'editedBy', 'editedAt', 'previousTitle',
+            'previousBody', 'previousPriority'
+          ])
+          && request.resource.data.historyId == historyId
+          && request.resource.data.editedBy == request.auth.uid
+          && request.resource.data.editedAt == request.time
+          && request.resource.data.previousTitle is string
+          && request.resource.data.previousBody is string
+          && request.resource.data.previousPriority in ['normal', 'important', 'urgent'];
+        allow get, list: if isActiveUser()
+          && (isActiveAdmin() || isActiveSupervisor()
+            || parentReport().createdBy == request.auth.uid);
+        allow update, delete: if false;
+      }
+
+      match /deletion_archive/{archiveId} {
+        function parentReport() {
+          return get(/databases/$(database)/documents/duty_reports/$(reportId)).data;
+        }
+        allow create: if isActiveUser()
+          && parentReport().createdBy == request.auth.uid
+          && parentReport().createdAt is timestamp
+          && request.time < parentReport().createdAt + duration.value(10, 'm')
+          && !parentReport().keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
+          && request.resource.data.keys().hasOnly([
+            'archiveId', 'reportId', 'title', 'body',
+            'priority', 'createdBy', 'archivedBy', 'archivedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'archiveId', 'reportId', 'title', 'body',
+            'priority', 'createdBy', 'archivedBy', 'archivedAt'
+          ])
+          && request.resource.data.archiveId == archiveId
+          && request.resource.data.reportId == reportId
+          && request.resource.data.createdBy == parentReport().createdBy
+          && request.resource.data.archivedBy == request.auth.uid
+          && request.resource.data.archivedAt == request.time
+          && request.resource.data.title is string
+          && request.resource.data.body is string
+            && request.resource.data.priority in ['normal', 'important', 'urgent'];
+        allow get, list: if isActiveAdmin();
+        allow update, delete: if false;
+      }
 
       match /views/{viewerUid} {
         function parentReport() {
@@ -833,6 +962,27 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && (
           isActiveAdmin()
+          || (
+            request.resource.data.kind == 'duty_report'
+            && request.resource.data.relatedType == 'duty_reports'
+            && request.resource.data.relatedId is string
+            && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId))
+            && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.createdBy == request.auth.uid
+            && (
+              (
+                request.resource.data.recipientRole == 'supervisor'
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.destination in ['supervisor', 'all']
+                && (
+                  get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.get('recipientUid', null) == null
+                  || get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.recipientUid == request.resource.data.recipientUid
+                )
+              )
+              || (
+                request.resource.data.recipientRole == 'admin'
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.destination in ['admin', 'all']
+              )
+            )
+          )
           || (
             request.resource.data.kind == 'staff_message'
             && request.resource.data.body.size() >= 3
