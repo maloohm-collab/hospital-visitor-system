@@ -505,6 +505,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     };
     final location = (d['locationName'] ?? d['location'] ?? '').toString().trim();
     final locationLabel = location.isEmpty ? 'غير محدد' : location;
+    final reportTitle = (d['title'] as String? ?? '').trim();
     final senderName = (d['createdByName'] as String? ?? '').trim().isNotEmpty
         ? (d['createdByName'] as String).trim() : 'غير مسجل';
     final reference = (d['reportNumber'] as String? ?? '').trim().isNotEmpty
@@ -633,7 +634,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         pw.SizedBox(height: 8),
         pw.Container(height: 1.2, color: navy),
         pw.SizedBox(height: 17),
-        rtlText(typeLabel, size: 16, isBold: true, align: pw.TextAlign.center),
+        rtlText(reportTitle.isEmpty ? typeLabel : reportTitle, size: 16, isBold: true, align: pw.TextAlign.center),
         pw.SizedBox(height: 4),
         rtlText(reference, size: 11, color: PdfColors.grey700, align: pw.TextAlign.center),
         pw.SizedBox(height: 20),
