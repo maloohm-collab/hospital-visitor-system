@@ -351,13 +351,31 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     );
     if (yes != true || user == null) return;
     try {
-      await doc.reference.update({
+      final data = doc.data() ?? <String, dynamic>{};
+      final archiveRef = doc.reference.collection('deletion_archive').doc();
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(archiveRef, {
+        'archiveId': archiveRef.id,
+        'reportId': doc.id,
+        'title': data['title'] ?? '',
+        'body': data['body'] ?? '',
+        'employeeName': data['employeeName'] ?? '',
+        'priority': data['priority'] ?? 'normal',
+        'createdBy': data['createdBy'] ?? '',
+        'archivedBy': user!.uid,
+        'archivedAt': FieldValue.serverTimestamp(),
+      });
+      batch.update(doc.reference, {
+        'title': '[تم حذف التقرير]',
+        'body': '',
+        'employeeName': '',
         'deletedForEveryone': true,
         'deletedAt': FieldValue.serverTimestamp(),
         'deletedBy': user!.uid,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      _message('تم حذف التقرير لدى الجميع مع الاحتفاظ بالنسخة التوثيقية.');
+      await batch.commit();
+      _message('تم حذف التقرير لدى الجميع مع حفظ نسخة توثيقية لدى الإدارة.');
     } on FirebaseException catch (e) {
       _message(
         e.code == 'permission-denied'
