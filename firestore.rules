@@ -343,18 +343,15 @@ service cloud.firestore {
     // Yearly sequence counters used to issue unique ZGH report numbers.
     match /system_counters/{counterId} {
       allow get: if isActiveUser()
-        && counterId.size() == 17
-        && counterId.startsWith('duty_reports_');
+        && counterId.matches('duty_reports_[0-9][0-9][0-9][0-9]');
       allow list, delete: if false;
       allow create: if isActiveUser()
-        && counterId.size() == 17
-        && counterId.startsWith('duty_reports_')
+        && counterId.matches('duty_reports_[0-9][0-9][0-9][0-9]')
         && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
         && request.resource.data.value == 1
         && request.resource.data.updatedAt == request.time;
       allow update: if isActiveUser()
-        && counterId.size() == 17
-        && counterId.startsWith('duty_reports_')
+        && counterId.matches('duty_reports_[0-9][0-9][0-9][0-9]')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value', 'updatedAt'])
         && request.resource.data.value is int
         && request.resource.data.value == resource.data.value + 1
@@ -377,8 +374,7 @@ service cloud.firestore {
         ])
         && request.resource.data.reportId == reportId
         && request.resource.data.reportNumber is string
-        && request.resource.data.reportNumber.size() == 13
-        && request.resource.data.reportNumber.startsWith('ZGH-')
+        && request.resource.data.reportNumber.matches('ZGH-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]')
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.title is string
