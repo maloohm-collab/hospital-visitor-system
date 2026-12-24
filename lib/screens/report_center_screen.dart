@@ -40,7 +40,11 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   Query<Map<String, dynamic>> _query() {
     Query<Map<String, dynamic>> q = FirebaseFirestore.instance.collection('duty_reports');
     if (admin) {
-      q = q.where('status', whereIn: ['forwarded', 'acknowledged']);
+      // Firestore rules require both destination and status constraints
+      // before an administrator can list reports addressed to management.
+      q = q
+          .where('destination', whereIn: ['admin', 'all'])
+          .where('status', whereIn: ['forwarded', 'acknowledged']);
     } else if (!supervisor) {
       q = q.where('createdBy', isEqualTo: user?.uid);
     } else {
