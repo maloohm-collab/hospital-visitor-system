@@ -567,7 +567,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     _shapeArabic('شركة الصخرة للخدمات والاستشارات الأمنية'),
                     textAlign: pw.TextAlign.right,
                     style: pw.TextStyle(
-                      font: bold, fontSize: 11, color: PdfColors.grey700,
+                      font: bold, fontSize: 14, color: PdfColors.black,
                     ),
                   ),
                 ],
@@ -586,7 +586,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               pw.Container(
                 padding: const pw.EdgeInsets.all(10),
                 decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColors.grey400),
+                  border: pw.Border.all(color: PdfColors.black),
                   borderRadius: pw.BorderRadius.circular(5),
                 ),
                 child: pw.Column(
@@ -632,7 +632,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                 style: pw.TextStyle(font: regular, fontSize: 14, lineSpacing: 5, color: PdfColors.black)),
               pw.SizedBox(height: 18),
               pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
+                style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
               pw.SizedBox(height: 26),
               pw.Container(
                 padding: const pw.EdgeInsets.all(12),
@@ -649,30 +649,30 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
                     pw.Text(_shapeArabic('بيانات الاعتماد والتوثيق'),
-                      style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.black)),
+                      style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
                     pw.SizedBox(height: 8),
                     pw.Text(_shapeArabic('أُعدّ التقرير بواسطة: $senderName ($senderRole)'),
-                      style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     if (supervisorStamp.isNotEmpty) ...[
                       pw.SizedBox(height: 8),
                       pw.Container(
                         padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 8),
                         decoration: pw.BoxDecoration(
-                          border: pw.Border.all(color: PdfColors.blueGrey700, width: 1.2),
+                          border: pw.Border.all(color: PdfColors.black, width: 1.2),
                           borderRadius: pw.BorderRadius.circular(5),
                         ),
                         child: pw.Text(_shapeArabic(supervisorStamp),
                           textAlign: pw.TextAlign.center,
-                          style: pw.TextStyle(font: bold, fontSize: 11, color: PdfColors.blueGrey900)),
+                          style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
                       ),
                     ] else if (d['createdByRole'] == 'security_officer') ...[
                       pw.SizedBox(height: 6),
                       pw.Text(_shapeArabic('حالة التقرير: مقدم للمراجعة الإشرافية'),
-                        style: pw.TextStyle(font: regular, fontSize: 10, color: PdfColors.grey700)),
+                        style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                     ],
                     pw.SizedBox(height: 7),
                     pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                      style: pw.TextStyle(font: regular, fontSize: 11, color: PdfColors.black)),
+                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
                   ],
                 ),
               ),
