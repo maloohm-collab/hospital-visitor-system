@@ -617,12 +617,11 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
           pw.Container(height: 0.7, color: lightGrey),
           pw.SizedBox(height: 5),
           pw.Row(
-            textDirection: pw.TextDirection.rtl,
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              rtlText('سري', size: 9),
               rtlText('صفحة ${context.pageNumber} من ${context.pagesCount}',
                   size: 9, align: pw.TextAlign.left),
+              rtlText('سري', size: 9),
             ],
           ),
         ],
