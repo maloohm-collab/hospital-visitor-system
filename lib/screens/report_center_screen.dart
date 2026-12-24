@@ -106,7 +106,6 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
     final key = GlobalKey<FormState>();
     final title = TextEditingController(text: old['title'] as String? ?? '');
     final body = TextEditingController(text: old['body'] as String? ?? '');
-    final employee = TextEditingController(text: old['employeeName'] as String? ?? '');
     String type = old['type'] as String? ?? (supervisor ? 'shift_summary' : 'security_incident');
     String priority = old['priority'] as String? ?? 'normal';
     String destination = old['recipientUid'] != null ? 'specific_supervisor' : (old['destination'] as String? ?? (supervisor ? 'internal' : 'supervisor'));
@@ -139,14 +138,6 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
             const SizedBox(height: 12),
             TextFormField(controller: title, decoration: const InputDecoration(labelText: 'عنوان التقرير'),
               validator: (v) => v == null || v.trim().length < 4 ? 'أدخل عنوانًا واضحًا' : null),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: employee,
-              decoration: const InputDecoration(
-                labelText: 'اسم الموظف المعني بالتقرير (اختياري)',
-                helperText: 'اكتب اسم الشخص الذي يتناوله التقرير، إن وُجد',
-              ),
-            ),
             const SizedBox(height: 12),
             TextFormField(controller: body, minLines: 4, maxLines: 8,
               decoration: const InputDecoration(labelText: 'تفاصيل التقرير والإجراء المتخذ', alignLabelWithHint: true),
@@ -214,7 +205,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   final profilePhone = (profileData['phone'] as String? ?? '').trim();
                   await ref.set({
                     'reportId': ref.id, 'type': type, 'title': title.text.trim(),
-                    'body': body.text.trim(), 'employeeName': employee.text.trim(),
+                    'body': body.text.trim(),
                     'priority': priority, 'destination': destination == 'specific_supervisor' ? 'supervisor' : destination,
                     'recipientUid': destination == 'specific_supervisor' ? selectedSupervisor : null,
                     'status': destination == 'admin' || destination == 'all' ? 'forwarded' : destination == 'internal' ? 'saved' : 'submitted',
@@ -234,13 +225,11 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     'editedAt': FieldValue.serverTimestamp(),
                     'previousTitle': previous['title'] ?? '',
                     'previousBody': previous['body'] ?? '',
-                    'previousEmployeeName': previous['employeeName'] ?? '',
                     'previousPriority': previous['priority'] ?? 'normal',
                   });
                   batch.update(ref, {
                     'title': title.text.trim(),
                     'body': body.text.trim(),
-                    'employeeName': employee.text.trim(),
                     'priority': priority,
                     'lastEditedAt': now,
                     'lastEditHistoryId': historyRef.id,
@@ -278,7 +267,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         ))),
       )),
     );
-    title.dispose(); body.dispose(); employee.dispose();
+    title.dispose(); body.dispose();
   }
 
   bool _withinOwnerActionWindow(Map<String, dynamic> d) {
@@ -360,7 +349,6 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         'reportId': doc.id,
         'title': data['title'] ?? '',
         'body': data['body'] ?? '',
-        'employeeName': data['employeeName'] ?? '',
         'priority': data['priority'] ?? 'normal',
         'createdBy': data['createdBy'] ?? '',
         'archivedBy': user!.uid,
@@ -369,7 +357,6 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
       batch.update(doc.reference, {
         'title': '[تم حذف التقرير]',
         'body': '',
-        'employeeName': '',
         'deletedForEveryone': true,
         'deletedAt': FieldValue.serverTimestamp(),
         'deletedBy': user!.uid,
@@ -484,7 +471,8 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
   String _shapeArabic(String value) => ArabicReshaper.instance.reshape(value);
 
   Future<File> _pdf(Map<String, dynamic> d) async {
-    final regular = await PdfGoogleFonts.cairoRegular(), bold = await PdfGoogleFonts.cairoBold();
+    final regular = await PdfGoogleFonts.cairoRegular();
+    final bold = await PdfGoogleFonts.cairoBold();
     final pdf = pw.Document();
     final ts = d['createdAt'] is Timestamp ? (d['createdAt'] as Timestamp).toDate() : DateTime.now();
     final typeLabel = switch (d['type']) {
@@ -496,190 +484,119 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
       _ => 'تقرير مناوبة',
     };
     final priorityLabel = switch (d['priority']) {
-      'urgent' => 'عاجل',
-      'important' => 'مهم',
-      _ => 'عادي',
+      'urgent' => 'عاجل', 'important' => 'مهم', _ => 'عادي',
     };
-    final senderName =
-        (d['createdByName'] as String? ?? '').trim().isNotEmpty
-            ? (d['createdByName'] as String).trim()
-            : 'غير مسجل';
-    final senderRole = d['createdByRole'] == 'supervisor'
-        ? 'مشرف'
-        : d['createdByRole'] == 'security_officer'
-            ? 'ضابط أمن'
-            : 'مستخدم النظام';
+    final senderName = (d['createdByName'] as String? ?? '').trim().isNotEmpty
+        ? (d['createdByName'] as String).trim() : 'غير مسجل';
+    final senderRole = d['createdByRole'] == 'supervisor' ? 'مشرف'
+        : d['createdByRole'] == 'security_officer' ? 'ضابط أمن' : 'مستخدم النظام';
     var reviewerName = (d['reviewedByName'] as String? ?? '').trim();
     final reviewerUid = (d['reviewedBy'] as String? ?? '').trim();
     if (reviewerName.isEmpty && reviewerUid.isNotEmpty) {
       try {
-        final reviewerDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(reviewerUid)
-            .get();
+        final reviewerDoc = await FirebaseFirestore.instance.collection('users').doc(reviewerUid).get();
         reviewerName = (reviewerDoc.data()?['displayName'] as String? ?? '').trim();
-      } catch (_) {
-        // Keep the explicit unavailable label; never substitute the report author.
-      }
+      } catch (_) {}
     }
     final destinationLabel = switch (d['destination']) {
-      'admin' => 'مدير الموقع',
-      'all' => 'الجميع',
+      'admin' => 'مدير الموقع', 'all' => 'الجميع',
       'supervisor' => d['recipientUid'] != null ? 'مشرف معين' : 'المشرفون',
       _ => 'داخلي',
     };
     final statusLabel = switch (d['status']) {
-      'submitted' => 'بانتظار المراجعة',
-      'forwarded' => 'مرفوع للإدارة',
-      'acknowledged' => 'تم تأكيد الاستلام',
-      'saved' => 'محفوظ داخلياً',
+      'submitted' => 'بانتظار المراجعة', 'forwarded' => 'مرفوع للإدارة',
+      'acknowledged' => 'تم تأكيد الاستلام', 'saved' => 'محفوظ داخلياً',
       _ => 'غير محدد',
     };
-    final supervisorName = d['createdByRole'] == 'supervisor'
-        ? senderName
-        : reviewerName;
-    final supervisorStamp = supervisorName.isEmpty
-        ? ''
+    final supervisorName = d['createdByRole'] == 'supervisor' ? senderName : reviewerName;
+    final supervisorStamp = supervisorName.isEmpty ? ''
         : d['createdByRole'] == 'supervisor'
             ? 'توقيع المشرف كاتب التقرير: $supervisorName'
-            : 'رُفع إلى الإدارة واعتمده المشرف: $supervisorName';
-    pdf.addPage(pw.MultiPage(
+            : 'اعتماد المشرف: $supervisorName';
+    final reference = (d['reportId'] ?? '').toString();
+    pw.TextStyle regularStyle(double size) => pw.TextStyle(font: regular, fontSize: size, color: PdfColors.black);
+    pw.TextStyle boldStyle(double size) => pw.TextStyle(font: bold, fontSize: size, color: PdfColors.black);
+
+    pdf.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(30, 26, 30, 26),
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
-      build: (_) => [
-        pw.Directionality(
-          textDirection: pw.TextDirection.rtl,
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              pw.Column(
+      build: (_) => pw.Center(
+        child: pw.FittedBox(
+          fit: pw.BoxFit.scaleDown,
+          child: pw.Container(
+            width: PdfPageFormat.a4.width - 60,
+            child: pw.Directionality(
+              textDirection: pw.TextDirection.rtl,
+              child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                mainAxisSize: pw.MainAxisSize.min,
                 children: [
-                  pw.Text(
-                    _shapeArabic('مستشفى الزرقاء الحكومي'),
-                    textAlign: pw.TextAlign.right,
-                    style: pw.TextStyle(
-                      font: bold, fontSize: 24, color: PdfColors.black,
-                    ),
+                  pw.Text(_shapeArabic('مستشفى الزرقاء الحكومي'), textAlign: pw.TextAlign.right, style: boldStyle(21)),
+                  pw.SizedBox(height: 2),
+                  pw.Text(_shapeArabic('شركة الصخرة للخدمات والاستشارات الأمنية'), textAlign: pw.TextAlign.right, style: boldStyle(11)),
+                  pw.SizedBox(height: 7),
+                  pw.Container(height: 1.2, color: PdfColors.black),
+                  pw.SizedBox(height: 8),
+                  pw.Text(_shapeArabic(d['title'] as String? ?? 'تقرير المناوبة'), textAlign: pw.TextAlign.right, style: boldStyle(17)),
+                  pw.SizedBox(height: 9),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey700, width: 0.8), borderRadius: pw.BorderRadius.circular(4)),
+                    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                      pw.Text(_shapeArabic('نوع التقرير: $typeLabel'), style: regularStyle(10.5)),
+                      pw.SizedBox(height: 3),
+                      pw.Text(_shapeArabic('جهة التقرير: $destinationLabel'), style: regularStyle(10.5)),
+                      pw.SizedBox(height: 3),
+                      pw.Text(_shapeArabic('حالة التقرير: $statusLabel'), style: regularStyle(10.5)),
+                      pw.SizedBox(height: 3),
+                      pw.Text(_shapeArabic('الأولوية: $priorityLabel'), style: regularStyle(10.5)),
+                      pw.SizedBox(height: 3),
+                      pw.Text(_shapeArabic('التاريخ والوقت: ${DateFormat('yyyy/MM/dd  HH:mm').format(ts)}'), style: regularStyle(10.5)),
+                      pw.SizedBox(height: 3),
+                      pw.Text(_shapeArabic('كاتب التقرير: $senderName — $senderRole'), style: boldStyle(10.5)),
+                      if ((d['createdByPhone'] as String? ?? '').trim().isNotEmpty) ...[
+                        pw.SizedBox(height: 3),
+                        pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone']}'), style: regularStyle(10)),
+                      ],
+                    ]),
                   ),
-                  pw.SizedBox(height: 3),
-                  pw.Text(
-                    _shapeArabic('شركة الصخرة للخدمات والاستشارات الأمنية'),
-                    textAlign: pw.TextAlign.right,
-                    style: pw.TextStyle(
-                      font: bold, fontSize: 14, color: PdfColors.black,
+                  pw.SizedBox(height: 10),
+                  pw.Text(_shapeArabic('تفاصيل التقرير'), style: boldStyle(12)),
+                  pw.SizedBox(height: 4),
+                  pw.Text(_shapeArabic(d['body'] as String? ?? ''), style: pw.TextStyle(font: regular, fontSize: 11, lineSpacing: 2, color: PdfColors.black)),
+                  pw.SizedBox(height: 9),
+                  pw.Text(_shapeArabic('الرقم المرجعي: $reference'), style: regularStyle(9.5)),
+                  pw.SizedBox(height: 10),
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(color: d['createdByRole'] == 'supervisor' ? PdfColors.blueGrey700 : PdfColors.grey600, width: 1),
+                      borderRadius: pw.BorderRadius.circular(5),
                     ),
+                    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+                      pw.Text(_shapeArabic('بيانات الاعتماد والتوثيق'), style: boldStyle(11)),
+                      pw.SizedBox(height: 5),
+                      pw.Text(_shapeArabic('أُعدّ التقرير بواسطة: $senderName ($senderRole)'), style: regularStyle(10)),
+                      if (supervisorStamp.isNotEmpty) ...[
+                        pw.SizedBox(height: 5),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey700, width: 0.8), borderRadius: pw.BorderRadius.circular(4)),
+                          child: pw.Text(_shapeArabic(supervisorStamp), textAlign: pw.TextAlign.center, style: boldStyle(10)),
+                        ),
+                      ] else if (d['createdByRole'] == 'security_officer') ...[
+                        pw.SizedBox(height: 4),
+                        pw.Text(_shapeArabic('حالة التقرير: مقدم للمراجعة الإشرافية'), style: regularStyle(9.5)),
+                      ],
+                    ]),
                   ),
                 ],
               ),
-              pw.SizedBox(height: 7),
-              pw.Container(height: 1.3, color: PdfColors.black),
-              pw.SizedBox(height: 10),
-              pw.Text(
-                _shapeArabic(d['title'] as String? ?? 'تقرير المناوبة'),
-                textAlign: pw.TextAlign.right,
-                style: pw.TextStyle(
-                  font: bold, fontSize: 19, color: PdfColors.black,
-                ),
-              ),
-              pw.SizedBox(height: 16),
-              pw.Container(
-                padding: const pw.EdgeInsets.all(10),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColors.black),
-                  borderRadius: pw.BorderRadius.circular(5),
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                  children: [
-                    pw.Text(_shapeArabic('نوع التقرير: $typeLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('جهة التقرير: $destinationLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('حالة التقرير: $statusLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('الأولوية: $priorityLabel'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('التاريخ والوقت: ${DateFormat('yyyy/MM/dd  HH:mm').format(ts)}'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('كاتب التقرير: $senderName — $senderRole'),
-                      style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
-                    pw.SizedBox(height: 5),
-                    pw.Text(_shapeArabic('هاتف كاتب التقرير: ${d['createdByPhone'] ?? 'غير مسجل'}'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    if ((d['employeeName'] as String? ?? '').trim().isNotEmpty) ...[
-                      pw.SizedBox(height: 5),
-                      pw.Text(_shapeArabic('الموظف المعني بالتقرير: ${d['employeeName']}'),
-                        style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
-                    ] else ...[
-                      pw.SizedBox(height: 5),
-                      pw.Text(_shapeArabic('الموظف المعني: لم يُحدد في التقرير'),
-                        style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    ],
-                  ],
-                ),
-              ),
-              pw.SizedBox(height: 18),
-              pw.Text(_shapeArabic('تفاصيل التقرير'),
-                style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
-              pw.SizedBox(height: 7),
-              pw.Text(_shapeArabic(d['body'] as String? ?? ''),
-                style: pw.TextStyle(font: regular, fontSize: 14, lineSpacing: 5, color: PdfColors.black)),
-              pw.SizedBox(height: 18),
-              pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-              pw.SizedBox(height: 26),
-              pw.Container(
-                padding: const pw.EdgeInsets.all(12),
-                decoration: pw.BoxDecoration(
-                  border: pw.Border.all(
-                    color: d['createdByRole'] == 'supervisor'
-                        ? PdfColors.blueGrey700
-                        : PdfColors.grey600,
-                    width: 1.4,
-                  ),
-                  borderRadius: pw.BorderRadius.circular(7),
-                ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                  children: [
-                    pw.Text(_shapeArabic('بيانات الاعتماد والتوثيق'),
-                      style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
-                    pw.SizedBox(height: 8),
-                    pw.Text(_shapeArabic('أُعدّ التقرير بواسطة: $senderName ($senderRole)'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    if (supervisorStamp.isNotEmpty) ...[
-                      pw.SizedBox(height: 8),
-                      pw.Container(
-                        padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                        decoration: pw.BoxDecoration(
-                          border: pw.Border.all(color: PdfColors.black, width: 1.2),
-                          borderRadius: pw.BorderRadius.circular(5),
-                        ),
-                        child: pw.Text(_shapeArabic(supervisorStamp),
-                          textAlign: pw.TextAlign.center,
-                          style: pw.TextStyle(font: bold, fontSize: 14, color: PdfColors.black)),
-                      ),
-                    ] else if (d['createdByRole'] == 'security_officer') ...[
-                      pw.SizedBox(height: 6),
-                      pw.Text(_shapeArabic('حالة التقرير: مقدم للمراجعة الإشرافية'),
-                        style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                    ],
-                    pw.SizedBox(height: 7),
-                    pw.Text(_shapeArabic('الرقم المرجعي: ${d['reportId'] ?? ''}'),
-                      style: pw.TextStyle(font: regular, fontSize: 14, color: PdfColors.black)),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ],
+      ),
     ));
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory('${dir.path}/تقارير_المناوبة');
@@ -913,7 +830,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               })
               .where((doc) {
                 final d = doc.data();
-                return matchesSearchText(_searchTerm, [d['title'], d['body'], d['createdByName'], d['createdByPhone'], d['createdByEmail'], d['employeeName'], d['locationName'], d['reportId']]);
+                return matchesSearchText(_searchTerm, [d['title'], d['body'], d['createdByName'], d['createdByPhone'], d['createdByEmail'], d['locationName'], d['reportId']]);
               })
               .toList()
             ..sort((a, b) {
@@ -923,7 +840,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
               return 0;
             });
           return Column(children: [
-            Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 4), child: AppSearchField(hint: 'ابحث بعنوان التقرير أو اسم الموظف أو الهاتف أو الموقع...', onChanged: (v) => setState(() => _searchTerm = v))),
+            Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 4), child: AppSearchField(hint: 'ابحث بعنوان التقرير أو اسم الكاتب أو الهاتف أو الموقع...', onChanged: (v) => setState(() => _searchTerm = v))),
             if (admin)
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
@@ -1031,16 +948,6 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                         d['createdByRole'] == 'supervisor' ? 'صفة الكاتب: مشرف' : 'صفة الكاتب: ضابط أمن',
                         style: const TextStyle(fontSize: 13, color: Color(0xFF526579), fontWeight: FontWeight.w600),
                       ),
-                      if ((d['employeeName'] as String? ?? '').trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Text(
-                            'الموظف المعني: ${d['employeeName']}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFF087E78), fontWeight: FontWeight.w800),
-                          ),
-                        ),
                       _reviewerIdentity(d),
                       if (senderPhone.isNotEmpty)
                         Text('هاتف الكاتب: $senderPhone', style: const TextStyle(fontSize: 11, color: Color(0xFF65788A))),
