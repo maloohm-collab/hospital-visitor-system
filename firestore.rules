@@ -420,6 +420,7 @@ service cloud.firestore {
         isActiveSupervisor()
         && resource.data.createdByRole == 'security_officer'
         && resource.data.status == 'submitted'
+        && resource.data.get('deletedForEveryone', false) == false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'destination', 'reviewedBy', 'reviewedByName', 'reviewedAt', 'updatedAt'
         ])
@@ -488,6 +489,7 @@ service cloud.firestore {
 
       // Administration records the first time it opens a forwarded report.
       allow update: if isActiveAdmin()
+        && resource.data.get('deletedForEveryone', false) == false
         && resource.data.destination in ['admin', 'all']
         && resource.data.status in ['forwarded', 'acknowledged']
         && !resource.data.keys().hasAny(['adminReadAt'])
@@ -496,6 +498,7 @@ service cloud.firestore {
 
       // Administration can confirm receipt of a report forwarded by a supervisor.
       allow update: if isActiveAdmin()
+        && resource.data.get('deletedForEveryone', false) == false
         && resource.data.destination in ['admin', 'all']
         && resource.data.status == 'forwarded'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
