@@ -225,7 +225,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                   });
 
                 } else {
-                  final previous = doc!.data() ?? <String, dynamic>{};
+                  final previous = doc.data() ?? <String, dynamic>{};
                   final historyRef = ref.collection('edit_history').doc();
                   final batch = FirebaseFirestore.instance.batch();
                   batch.set(historyRef, {
