@@ -345,12 +345,12 @@ service cloud.firestore {
       // Supervisors may create internal reports or reports explicitly forwarded to administration.
       allow create: if isActiveUser()
         && request.resource.data.keys().hasOnly([
-          'reportId', 'type', 'title', 'body', 'employeeName', 'priority',
+          'reportId', 'type', 'title', 'body', 'priority',
           'destination', 'recipientUid', 'status', 'createdBy', 'createdByEmail', 'createdByName', 'createdByPhone',
           'createdByRole', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
-          'reportId', 'type', 'title', 'body', 'employeeName', 'priority',
+          'reportId', 'type', 'title', 'body', 'priority',
           'destination', 'status', 'createdBy', 'createdByEmail', 'createdByName', 'createdByPhone',
           'createdByRole', 'createdAt', 'updatedAt'
         ])
@@ -362,7 +362,6 @@ service cloud.firestore {
         && request.resource.data.title.size() >= 4
         && request.resource.data.body is string
         && request.resource.data.body.size() >= 10
-        && request.resource.data.employeeName is string
         && request.resource.data.createdByName is string
         && request.resource.data.createdByPhone is string
         && request.resource.data.priority in ['normal', 'important', 'urgent']
@@ -449,7 +448,7 @@ service cloud.firestore {
         && !(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
           && resource.data.type == 'shift_summary')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'body', 'employeeName', 'priority', 'updatedAt',
+          'title', 'body', 'priority', 'updatedAt',
           'lastEditedAt', 'lastEditHistoryId', 'editCount'
         ])
         && request.resource.data.title is string
@@ -473,12 +472,11 @@ service cloud.firestore {
         && !resource.data.keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
         && resource.data.status != 'acknowledged'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'body', 'employeeName', 'deletedForEveryone',
+          'title', 'body', 'deletedForEveryone',
           'deletedAt', 'deletedBy', 'deletionArchiveId', 'updatedAt'
         ])
         && request.resource.data.title == '[تم حذف التقرير]'
         && request.resource.data.body == ''
-        && request.resource.data.employeeName == ''
         && request.resource.data.deletedForEveryone == true
         && request.resource.data.deletedAt == request.time
         && request.resource.data.deletedBy == request.auth.uid
@@ -573,18 +571,17 @@ service cloud.firestore {
           && !parentReport().keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
           && request.resource.data.keys().hasOnly([
             'historyId', 'editedBy', 'editedAt', 'previousTitle',
-            'previousBody', 'previousEmployeeName', 'previousPriority'
+            'previousBody', 'previousPriority'
           ])
           && request.resource.data.keys().hasAll([
             'historyId', 'editedBy', 'editedAt', 'previousTitle',
-            'previousBody', 'previousEmployeeName', 'previousPriority'
+            'previousBody', 'previousPriority'
           ])
           && request.resource.data.historyId == historyId
           && request.resource.data.editedBy == request.auth.uid
           && request.resource.data.editedAt == request.time
           && request.resource.data.previousTitle is string
           && request.resource.data.previousBody is string
-          && request.resource.data.previousEmployeeName is string
           && request.resource.data.previousPriority in ['normal', 'important', 'urgent'];
         allow get, list: if isActiveUser()
           && (isActiveAdmin() || isActiveSupervisor()
@@ -602,11 +599,11 @@ service cloud.firestore {
           && request.time < parentReport().createdAt + duration.value(10, 'm')
           && !parentReport().keys().hasAny(['reviewedAt', 'adminReadAt', 'adminConfirmedAt'])
           && request.resource.data.keys().hasOnly([
-            'archiveId', 'reportId', 'title', 'body', 'employeeName',
+            'archiveId', 'reportId', 'title', 'body',
             'priority', 'createdBy', 'archivedBy', 'archivedAt'
           ])
           && request.resource.data.keys().hasAll([
-            'archiveId', 'reportId', 'title', 'body', 'employeeName',
+            'archiveId', 'reportId', 'title', 'body',
             'priority', 'createdBy', 'archivedBy', 'archivedAt'
           ])
           && request.resource.data.archiveId == archiveId
@@ -616,8 +613,7 @@ service cloud.firestore {
           && request.resource.data.archivedAt == request.time
           && request.resource.data.title is string
           && request.resource.data.body is string
-          && request.resource.data.employeeName is string
-          && request.resource.data.priority in ['normal', 'important', 'urgent'];
+            && request.resource.data.priority in ['normal', 'important', 'urgent'];
         allow get, list: if isActiveAdmin();
         allow update, delete: if false;
       }
