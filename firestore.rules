@@ -343,7 +343,25 @@ service cloud.firestore {
     // Yearly sequence counters used to issue unique ZGH report numbers.
     match /system_counters/{counterId} {
       allow get: if isActiveUser()
-        && counterId.matches('^duty_reports_[0-9]{4}
+        && counterId.size() == 17
+        && counterId.startsWith('duty_reports_');
+      allow list, delete: if false;
+      allow create: if isActiveUser()
+        && counterId.size() == 17
+        && counterId.startsWith('duty_reports_')
+        && request.resource.data.keys().hasOnly(['value', 'updatedAt'])
+        && request.resource.data.value == 1
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isActiveUser()
+        && counterId.size() == 17
+        && counterId.startsWith('duty_reports_')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value', 'updatedAt'])
+        && request.resource.data.value is int
+        && request.resource.data.value == resource.data.value + 1
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    match /duty_reports/{reportId} {
       // Security officers may submit only their own incident/shift reports to the supervisor.
       // Supervisors may create internal reports or reports explicitly forwarded to administration.
       allow create: if isActiveUser()
@@ -359,7 +377,8 @@ service cloud.firestore {
         ])
         && request.resource.data.reportId == reportId
         && request.resource.data.reportNumber is string
-        && request.resource.data.reportNumber.matches('^ZGH-[0-9]{4}-[0-9]{4}        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.reportNumber.size() == 13
+        && request.resource.data.reportNumber.startsWith('ZGH-')
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time
         && request.resource.data.title is string
