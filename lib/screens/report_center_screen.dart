@@ -243,6 +243,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     'employeeName': employee.text.trim(),
                     'priority': priority,
                     'lastEditedAt': now,
+                    'lastEditHistoryId': historyRef.id,
                     'updatedAt': now,
                     'editCount': (previous['editCount'] is int ? previous['editCount'] as int : 0) + 1,
                   });
@@ -372,6 +373,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
         'deletedForEveryone': true,
         'deletedAt': FieldValue.serverTimestamp(),
         'deletedBy': user!.uid,
+        'deletionArchiveId': archiveRef.id,
         'updatedAt': FieldValue.serverTimestamp(),
       });
       await batch.commit();
@@ -1118,19 +1120,21 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     runSpacing: 8,
                     alignment: WrapAlignment.start,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await _markReportRead(doc);
-                          await _previewReport(d);
-                        },
-                        icon: const Icon(Icons.visibility_outlined),
-                        label: const Text('عرض التقرير'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _pdfAction(d, true),
-                        icon: const Icon(Icons.share_outlined),
-                        label: const Text('مشاركة'),
-                      ),
+                      if (d['deletedForEveryone'] != true)
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            await _markReportRead(doc);
+                            await _previewReport(d);
+                          },
+                          icon: const Icon(Icons.visibility_outlined),
+                          label: const Text('عرض التقرير'),
+                        ),
+                      if (d['deletedForEveryone'] != true)
+                        OutlinedButton.icon(
+                          onPressed: () => _pdfAction(d, true),
+                          icon: const Icon(Icons.share_outlined),
+                          label: const Text('مشاركة'),
+                        ),
                       if (d['deletedForEveryone'] != true) ...[
                         if (_canEdit(d))
                           OutlinedButton.icon(
