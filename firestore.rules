@@ -449,7 +449,7 @@ service cloud.firestore {
           && resource.data.type == 'shift_summary')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'title', 'body', 'employeeName', 'priority', 'updatedAt',
-          'lastEditedAt', 'editCount'
+          'lastEditedAt', 'lastEditHistoryId', 'editCount'
         ])
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 4
@@ -457,6 +457,9 @@ service cloud.firestore {
         && request.resource.data.body.size() >= 10
         && request.resource.data.updatedAt == request.time
         && request.resource.data.lastEditedAt == request.time
+        && request.resource.data.lastEditHistoryId is string
+        && existsAfter(/databases/$(database)/documents/duty_reports/$(reportId)/edit_history/$(request.resource.data.lastEditHistoryId))
+        && getAfter(/databases/$(database)/documents/duty_reports/$(reportId)/edit_history/$(request.resource.data.lastEditHistoryId)).data.editedBy == request.auth.uid
         && request.resource.data.editCount is int
         && request.resource.data.editCount == resource.data.get('editCount', 0) + 1;
 
@@ -479,8 +482,8 @@ service cloud.firestore {
         && request.resource.data.deletedAt == request.time
         && request.resource.data.deletedBy == request.auth.uid
         && request.resource.data.deletionArchiveId is string
-        && exists(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId))
-        && get(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId)).data.archivedBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId))
+        && getAfter(/databases/$(database)/documents/duty_reports/$(reportId)/deletion_archive/$(request.resource.data.deletionArchiveId)).data.archivedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time;
 
       // Administration records the first time it opens a forwarded report.
