@@ -382,8 +382,10 @@ service cloud.firestore {
             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
             && request.resource.data.createdByRole == 'security_officer'
             && request.resource.data.type == 'security_incident'
-            && request.resource.data.destination == 'supervisor'
-            && request.resource.data.status == 'submitted'
+            && request.resource.data.destination in ['supervisor', 'admin', 'all']
+            && request.resource.data.status == (
+              request.resource.data.destination in ['admin', 'all'] ? 'forwarded' : 'submitted'
+            )
           )
           ||
           (
@@ -393,8 +395,11 @@ service cloud.firestore {
               'security_incident', 'shift_summary', 'technical_note',
               'recommendation_positive', 'recommendation_concern'
             ]
-            && request.resource.data.destination in ['internal', 'admin']
-            && request.resource.data.status == (request.resource.data.destination == 'admin' ? 'forwarded' : 'saved')
+            && request.resource.data.destination in ['internal', 'supervisor', 'admin', 'all']
+            && request.resource.data.status == (
+              request.resource.data.destination == 'internal' ? 'saved' :
+              request.resource.data.destination in ['admin', 'all'] ? 'forwarded' : 'submitted'
+            )
           )
         );
 
@@ -844,6 +849,27 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && (
           isActiveAdmin()
+          || (
+            request.resource.data.kind == 'duty_report'
+            && request.resource.data.relatedType == 'duty_reports'
+            && request.resource.data.relatedId is string
+            && exists(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId))
+            && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.createdBy == request.auth.uid
+            && (
+              (
+                request.resource.data.recipientRole == 'supervisor'
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.destination in ['supervisor', 'all']
+                && (
+                  get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.get('recipientUid', null) == null
+                  || get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.recipientUid == request.resource.data.recipientUid
+                )
+              )
+              || (
+                request.resource.data.recipientRole == 'admin'
+                && get(/databases/$(database)/documents/duty_reports/$(request.resource.data.relatedId)).data.destination in ['admin', 'all']
+              )
+            )
+          )
           || (
             request.resource.data.kind == 'staff_message'
             && request.resource.data.body.size() >= 3
