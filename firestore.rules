@@ -346,7 +346,7 @@ service cloud.firestore {
       allow create: if isActiveUser()
         && request.resource.data.keys().hasOnly([
           'reportId', 'type', 'title', 'body', 'employeeName', 'priority',
-          'destination', 'status', 'createdBy', 'createdByEmail', 'createdByName', 'createdByPhone',
+          'destination', 'recipientUid', 'status', 'createdBy', 'createdByEmail', 'createdByName', 'createdByPhone',
           'createdByRole', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
@@ -366,6 +366,17 @@ service cloud.firestore {
         && request.resource.data.createdByName is string
         && request.resource.data.createdByPhone is string
         && request.resource.data.priority in ['normal', 'important', 'urgent']
+        // Optional direct recipient: null means all supervisors; otherwise it must be an active supervisor.
+        && (
+          !request.resource.data.keys().hasAny(['recipientUid'])
+          || request.resource.data.recipientUid == null
+          || (
+            request.resource.data.recipientUid is string
+            && exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid))
+            && get(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.status == 'active'
+            && get(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.role == 'supervisor'
+          )
+        )
         && (
           (
             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
