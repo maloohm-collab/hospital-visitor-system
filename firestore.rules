@@ -410,7 +410,7 @@ service cloud.firestore {
         || isActiveSupervisor()
         || (
           isActiveAdmin()
-          && resource.data.destination == 'admin'
+          && resource.data.destination in ['admin', 'all']
           && resource.data.status in ['forwarded', 'acknowledged']
         )
       );
@@ -453,7 +453,7 @@ service cloud.firestore {
 
       // Administration records the first time it opens a forwarded report.
       allow update: if isActiveAdmin()
-        && resource.data.destination == 'admin'
+        && resource.data.destination in ['admin', 'all']
         && resource.data.status in ['forwarded', 'acknowledged']
         && !resource.data.keys().hasAny(['adminReadAt'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['adminReadAt'])
@@ -461,7 +461,7 @@ service cloud.firestore {
 
       // Administration can confirm receipt of a report forwarded by a supervisor.
       allow update: if isActiveAdmin()
-        && resource.data.destination == 'admin'
+        && resource.data.destination in ['admin', 'all']
         && resource.data.status == 'forwarded'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'adminConfirmedBy', 'adminConfirmedAt', 'updatedAt'
@@ -514,7 +514,7 @@ service cloud.firestore {
         )
         || (
           isActiveAdmin()
-          && resource.data.destination == 'admin'
+          && resource.data.destination in ['admin', 'all']
           && resource.data.status in ['forwarded', 'acknowledged']
         )
         || (
