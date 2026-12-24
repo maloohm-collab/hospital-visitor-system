@@ -1164,6 +1164,7 @@ class _ReportCenterScreenState extends State<ReportCenterScreen> {
                     ],
                   ),
                   if (supervisor &&
+                      d['deletedForEveryone'] != true &&
                       d['createdByRole'] == 'security_officer' &&
                       d['status'] == 'submitted') ...[
                     const SizedBox(height: 10),
