@@ -1565,7 +1565,7 @@ service cloud.firestore {
 
       function isOfficerOwner() {
         return isActiveUser()
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['security_officer', 'supervisor']
           && resource.data.officerUid == request.auth.uid;
       }
 
@@ -1608,6 +1608,7 @@ service cloud.firestore {
           ])
           && request.resource.data.noteId == noteId
           && request.resource.data.shiftId is string
+          && request.resource.data.shiftId.size() >= 1
           && request.resource.data.officerUid == request.auth.uid
           && request.resource.data.officerName is string
           && request.resource.data.locationName is string
