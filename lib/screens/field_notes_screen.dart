@@ -643,13 +643,19 @@ class _FieldNotesScreenState extends State<FieldNotesScreen> with SingleTickerPr
     final broadcast=choice.contains(allSupervisors);
     final ids=broadcast?<String>[]:choice;
     final profile=await db.collection('users').doc(uid).get();
+    final senderProfile=profile.data()??<String,dynamic>{};
+    final senderRole=(senderProfile['role']??'').toString();
+    if(senderProfile['status']!='active'||!['admin','supervisor'].contains(senderRole)){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تعذر الإرسال: حساب المرسل غير نشط أو لا يملك دورًا مخولًا.')));
+      return;
+    }
     final names=broadcast?['جميع المشرفين']:eligible.where((u)=>ids.contains(u.id)).map((u)=>u.data()['displayName']??'مستخدم').toList();
     final ref=db.collection('field_notes').doc();
     await ref.set({'noteId':ref.id,'title':title,'body':body,'templateId':templateId,'templateTitle':templateTitle,
       'fieldValues':values,'fieldDefinitions':fieldDefinitions,'bodyTemplate':bodyTemplate,
       'roleDescriptorEnabled':values.containsKey(_roleLabelKey)&&values.containsKey(_roleNameKey),
       'senderUid':uid,'senderName':profile.data()?['displayName']??'مستخدم',
-      'senderRole':widget.userRole,'recipientMode':broadcast?'all_supervisors':'selected',
+      'senderRole':senderRole,'recipientMode':broadcast?'all_supervisors':'selected',
       'recipientUids':ids,'recipientNames':names,
       'createdAt':FieldValue.serverTimestamp(),'updatedAt':FieldValue.serverTimestamp()});
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('تم إرسال الملاحظة بنجاح وظهرت في المرسلة.')));
