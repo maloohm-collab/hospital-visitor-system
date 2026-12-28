@@ -1080,6 +1080,15 @@ service cloud.firestore {
           )
           || (
             isActiveSupervisor()
+            && request.resource.data.kind == 'work_site_note'
+            && request.resource.data.relatedId is string
+            && exists(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId))
+            && get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)).data.officerUid == request.auth.uid
+            && request.resource.data.recipientUid in get(/databases/$(database)/documents/work_shift_notes/$(request.resource.data.relatedId)).data.recipientUids
+            && request.resource.data.recipientRole == get(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.role
+          )
+          || (
+            isActiveSupervisor()
             && request.resource.data.kind == 'emergency_assignment'
             && request.resource.data.relatedId is string
             && existsAfter(/databases/$(database)/documents/emergency_duty_shifts/$(request.resource.data.relatedId))
@@ -1588,6 +1597,29 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/work_shifts/$(request.resource.data.shiftId)).data.status == 'active'
         && get(/databases/$(database)/documents/work_shifts/$(request.resource.data.shiftId)).data.activeLocationName == request.resource.data.locationName)
         || (
+          isActiveSupervisor()
+          && request.resource.data.keys().hasOnly([
+            'noteId', 'shiftId', 'officerUid', 'officerName', 'locationName',
+            'body', 'recipientUids', 'createdAt', 'hiddenFromOfficer'
+          ])
+          && request.resource.data.keys().hasAll([
+            'noteId', 'shiftId', 'officerUid', 'officerName', 'locationName',
+            'body', 'recipientUids', 'createdAt', 'hiddenFromOfficer'
+          ])
+          && request.resource.data.noteId == noteId
+          && request.resource.data.shiftId is string
+          && request.resource.data.officerUid == request.auth.uid
+          && request.resource.data.officerName is string
+          && request.resource.data.locationName is string
+          && request.resource.data.locationName.size() >= 2
+          && request.resource.data.body is string
+          && request.resource.data.body.size() >= 2
+          && request.resource.data.body.size() <= 1000
+          && request.resource.data.hiddenFromOfficer == false
+          && request.resource.data.createdAt == request.time
+          && validWorkNoteRecipients(request.resource.data)
+        )
+        || (
           isActiveUser()
           && request.resource.data.keys().hasOnly([
             'noteId', 'shiftId', 'officerUid', 'officerName', 'locationName', 'body',
@@ -1617,7 +1649,7 @@ service cloud.firestore {
         && (
           (
             resource.data.officerUid == request.auth.uid
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['security_officer', 'supervisor']
             && resource.data.hiddenFromOfficer == false
           )
           || (
@@ -1663,7 +1695,8 @@ service cloud.firestore {
         allow get, list: if isActiveUser()
           && (
             request.auth.uid == readerUid
-            || parentNote().officerUid == request.auth.uid
+            || (parentNote().officerUid == request.auth.uid
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['security_officer', 'supervisor'])
             || (isActiveAdmin() && request.auth.uid in parentNote().recipientUids)
           );
 
@@ -1679,7 +1712,8 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isActiveUser()
           && (
-            parentNote().officerUid == request.auth.uid
+            (parentNote().officerUid == request.auth.uid
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['security_officer', 'supervisor'])
             || (
               request.auth.uid in parentNote().recipientUids
               && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin']
@@ -1695,7 +1729,7 @@ service cloud.firestore {
         function canAccessWorkNote() {
           return isActiveUser() && (
             (parentWorkNote().officerUid == request.auth.uid
-              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'security_officer'
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['security_officer', 'supervisor']
               && parentWorkNote().hiddenFromOfficer == false)
             || (request.auth.uid in parentWorkNote().recipientUids
               && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['supervisor', 'admin'])
