@@ -13,6 +13,8 @@ class StaffManagementScreen extends StatefulWidget {
 
 class _StaffManagementScreenState extends State<StaffManagementScreen> {
   String _searchTerm = '';
+  String _roleFilter = 'all';
+  String _shiftFilter = 'all';
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _staffStream;
   static const navy = Color(0xFF082B55);
 
@@ -23,6 +25,18 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
   }
 
   String _role(String value) => value == 'supervisor' ? 'مشرف' : value == 'admin' ? 'مسؤول النظام' : 'ضابط أمن';
+
+  bool _isSwat(Map<String, dynamic> data) {
+    final designation = [
+      data['jobTitle'], data['position'], data['accountTitle'],
+      data['displayRole'], data['specialization'], data['unit'],
+    ].whereType<String>().join(' ').toLowerCase();
+    return data['role'] == 'swat' ||
+        data['isSwat'] == true ||
+        data['swat'] == true ||
+        designation.contains('سوات') ||
+        designation.contains('swat');
+  }
   String _status(String value) => value == 'active' ? 'نشط' : value == 'suspended' ? 'معلّق' : value == 'blocked' ? 'محظور' : value;
   Color _color(String value) => value == 'active' ? const Color(0xFF27865B) : value == 'suspended' ? const Color(0xFFB54708) : const Color(0xFFB42318);
 
@@ -84,6 +98,17 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
           final docs = (snapshot.data?.docs ?? []).where((d) {
             if (d.id == currentUid) return false;
             final data = d.data();
+            final role = (data['role'] ?? '').toString();
+            final shift = (data['currentShift'] ?? '').toString().toUpperCase();
+            final isSupervisor = role == 'supervisor' || role == 'swat';
+            final roleMatches = switch (_roleFilter) {
+              'employees' => role == 'security_officer',
+              'supervisors' => isSupervisor,
+              'swat' => isSupervisor && _isSwat(data),
+              _ => true,
+            };
+            final shiftMatches = _shiftFilter == 'all' || shift == _shiftFilter;
+            if (!roleMatches || !shiftMatches) return false;
             return matchesSearchText(_searchTerm, [data['displayName'], data['phone'], data['email'], _role(data['role'] as String? ?? ''), _status(data['status'] as String? ?? ''), data['role'], data['status'], d.id]);
           }).toList()
             ..sort((a, b) => ((a.data()['displayName'] as String? ?? '').toLowerCase())
@@ -97,7 +122,47 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
             ),
             const SizedBox(height: 14),
             AppSearchField(hint: 'ابحث باسم الموظف أو الهاتف أو البريد أو الصفة...', onChanged: (v) => setState(() => _searchTerm = v)),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            const Text('تصفية الموظفين', style: TextStyle(color: navy, fontWeight: FontWeight.w800, fontSize: 14)),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: _roleFilter,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'الفئة',
+                prefixIcon: Icon(Icons.groups_2_outlined),
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('جميع الفئات')),
+                DropdownMenuItem(value: 'employees', child: Text('الموظفون')),
+                DropdownMenuItem(value: 'supervisors', child: Text('المشرفون (بما فيهم سوات)')),
+                DropdownMenuItem(value: 'swat', child: Text('سوات / SWAT')),
+              ],
+              onChanged: (value) => setState(() => _roleFilter = value ?? 'all'),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _shiftFilter,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'الشفت',
+                prefixIcon: Icon(Icons.schedule_rounded),
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('جميع الشفتات')),
+                DropdownMenuItem(value: 'A', child: Text('الشفت A')),
+                DropdownMenuItem(value: 'B', child: Text('الشفت B')),
+                DropdownMenuItem(value: 'C', child: Text('الشفت C')),
+              ],
+              onChanged: (value) => setState(() => _shiftFilter = value ?? 'all'),
+            ),
+            const SizedBox(height: 10),
+            Text('عدد النتائج: ${docs.length}', style: const TextStyle(color: Color(0xFF637487), fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
             if (docs.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(_searchTerm.isEmpty ? 'لا توجد ملفات موظفين أخرى.' : 'لا توجد نتائج مطابقة للبحث.', textAlign: TextAlign.center)),
             for (final doc in docs) ...[
               _StaffCard(
