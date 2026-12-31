@@ -1179,6 +1179,12 @@ class _DutyRosterScreenState extends State<DutyRosterScreen>
                       maxScale: 3.0,
                       panEnabled: previewScale > 1.0,
                       scaleEnabled: true,
+                      onInteractionEnd: (_) {
+                        final actualScale = previewTransform.value.getMaxScaleOnAxis();
+                        setPreviewState(() {
+                          previewScale = actualScale.clamp(1.0, 3.0).toDouble();
+                        });
+                      },
                       child: PdfPreview(
                         build: (_) async => Uint8List.fromList(
                           await DutyRosterPdf.build(date: rosterDateKey, shifts: previewBlocks, onlyShift: shift),
