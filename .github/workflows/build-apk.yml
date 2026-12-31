@@ -77,6 +77,15 @@ jobs:
           import re
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           content = manifest.read_text()
+          # Android 11+ hides TTS services unless the app declares package visibility.
+          if "android.intent.action.TTS_SERVICE" not in content:
+              queries = """<queries>
+              <intent>
+                  <action android:name="android.intent.action.TTS_SERVICE" />
+              </intent>
+          </queries>
+          """
+              content = content.replace("<application", queries + "<application", 1)
           for perm in ("POST_NOTIFICATIONS", "VIBRATE", "CAMERA", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_REMOTE_MESSAGING", "WAKE_LOCK", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"):
               tag = f'<uses-permission android:name="android.permission.{perm}"/>'
               if perm not in content:
