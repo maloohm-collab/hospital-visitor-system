@@ -1108,61 +1108,121 @@ class _DutyRosterScreenState extends State<DutyRosterScreen>
     }
     final previewBlocks = Map<String, dynamic>.from(previewData['shifts'] ?? {});
     final selectedBlock = Map<String, dynamic>.from(previewBlocks[shift] ?? {});
+    final previewTransform = TransformationController();
+    double previewScale = 1.0;
     final choice = await showDialog<int>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => Dialog(
-        insetPadding: const EdgeInsets.all(12),
-        child: SizedBox(
-          width: MediaQuery.of(dialogContext).size.width * 0.96,
-          height: MediaQuery.of(dialogContext).size.height * 0.88,
-          child: Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
-                child: Text('معاينة كشف المناوبات قبل الاعتماد',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Text('راجع كشف الشفت $shift فقط قبل اعتماده وإرساله.',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
-              ),
-              Expanded(
-                child: PdfPreview(
-                  build: (_) async => Uint8List.fromList(
-                    await DutyRosterPdf.build(date: rosterDateKey, shifts: previewBlocks, onlyShift: shift),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (previewContext, setPreviewState) => Dialog(
+          insetPadding: const EdgeInsets.all(12),
+          child: SizedBox(
+            width: MediaQuery.of(dialogContext).size.width * 0.96,
+            height: MediaQuery.of(dialogContext).size.height * 0.88,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Text('معاينة كشف المناوبات قبل الاعتماد',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: navy)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  child: Text('راجع كشف الشفت $shift فقط قبل اعتماده وإرساله.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: 'تصغير',
+                        onPressed: previewScale <= 1.0 ? null : () {
+                          setPreviewState(() {
+                            previewScale = (previewScale - 0.25).clamp(1.0, 3.0).toDouble();
+                            previewTransform.value = Matrix4.identity()..scale(previewScale);
+                          });
+                        },
+                        icon: const Icon(Icons.remove_circle_outline),
+                      ),
+                      Text('${(previewScale * 100).round()}%',
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: navy)),
+                      IconButton(
+                        tooltip: 'تكبير',
+                        onPressed: previewScale >= 3.0 ? null : () {
+                          setPreviewState(() {
+                            previewScale = (previewScale + 0.25).clamp(1.0, 3.0).toDouble();
+                            previewTransform.value = Matrix4.identity()..scale(previewScale);
+                          });
+                        },
+                        icon: const Icon(Icons.add_circle_outline),
+                      ),
+                      TextButton.icon(
+                        onPressed: () {
+                          setPreviewState(() {
+                            previewScale = 1.0;
+                            previewTransform.value = Matrix4.identity();
+                          });
+                        },
+                        icon: const Icon(Icons.fit_screen, size: 18),
+                        label: const Text('ملاءمة الصفحة'),
+                      ),
+                    ],
                   ),
-                  canChangeOrientation: false,
-                  canChangePageFormat: false,
-                  allowPrinting: false,
-                  allowSharing: false,
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(10),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => Navigator.pop(dialogContext, 0),
-                      child: const Text('رجوع للتعديل'),
+                Expanded(
+                  child: ClipRect(
+                    child: InteractiveViewer(
+                      transformationController: previewTransform,
+                      minScale: 1.0,
+                      maxScale: 3.0,
+                      panEnabled: previewScale > 1.0,
+                      scaleEnabled: true,
+                      onInteractionEnd: (_) {
+                        final actualScale = previewTransform.value.getMaxScaleOnAxis();
+                        setPreviewState(() {
+                          previewScale = actualScale.clamp(1.0, 3.0).toDouble();
+                        });
+                      },
+                      child: PdfPreview(
+                        build: (_) async => Uint8List.fromList(
+                          await DutyRosterPdf.build(date: rosterDateKey, shifts: previewBlocks, onlyShift: shift),
+                        ),
+                        canChangeOrientation: false,
+                        canChangePageFormat: false,
+                        allowPrinting: false,
+                        allowSharing: false,
+                      ),
                     ),
-                    FilledButton.icon(
-                      onPressed: () => Navigator.pop(dialogContext, 2),
-                      icon: const Icon(Icons.arrow_forward),
-                      label: const Text('متابعة إلى التأكيد'),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => Navigator.pop(dialogContext, 0),
+                        child: const Text('رجوع للتعديل'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => Navigator.pop(dialogContext, 2),
+                        icon: const Icon(Icons.arrow_forward),
+                        label: const Text('متابعة إلى التأكيد'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
+    previewTransform.dispose();
     if (choice != 2) return;
 
     final firstConfirmation = await _confirm(
