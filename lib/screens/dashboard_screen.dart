@@ -689,6 +689,14 @@ class DashboardScreen extends StatelessWidget {
             final pending = snapshot.data?.docs.length ?? 0;
             final actions = <_AdminAction>[
               _AdminAction(
+                icon: Icons.menu_book_rounded,
+                title: 'كيف يعمل التطبيق؟',
+                color: const Color(0xFF14558A),
+                onTap: () => Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => const AppGuideScreen(userRole: 'admin'),
+                )),
+              ),
+              _AdminAction(
                 icon: Icons.assignment_turned_in_rounded,
                 title: 'الملاحظات الميدانية',
                 color: const Color(0xFF087E78),
