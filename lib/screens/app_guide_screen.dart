@@ -21,6 +21,9 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
   static const teal = Color(0xFF087E78);
   final FlutterTts _tts = FlutterTts();
   int? _speakingIndex;
+  bool _ttsReady = false;
+  String? _ttsInitializationError;
+  late final Future<void> _ttsInitialization;
   late final List<_GuideEntry> _entries;
 
   String get _roleName => switch (widget.userRole) {
@@ -33,22 +36,41 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
   void initState() {
     super.initState();
     _entries = _content(widget.userRole);
-    _configureTts();
+    _ttsInitialization = _configureTts();
   }
 
   Future<void> _configureTts() async {
-    await _tts.setLanguage('ar');
-    await _tts.setSpeechRate(0.46);
-    await _tts.setPitch(1.0);
     _tts.setCompletionHandler(() {
       if (mounted) setState(() => _speakingIndex = null);
     });
     _tts.setCancelHandler(() {
       if (mounted) setState(() => _speakingIndex = null);
     });
-    _tts.setErrorHandler((_) {
-      if (mounted) setState(() => _speakingIndex = null);
+    _tts.setErrorHandler((message) {
+      if (mounted) {
+        setState(() {
+          _speakingIndex = null;
+          _ttsInitializationError = message;
+        });
+      }
     });
+
+    try {
+      await _tts.awaitSpeakCompletion(true);
+      await _tts.setVolume(1.0);
+      final arabicAvailable = await _tts.isLanguageAvailable('ar');
+      if (arabicAvailable != true) {
+        throw StateError('محرك تحويل النص إلى كلام لا يوفّر صوتاً عربياً مثبتاً على الجهاز.');
+      }
+      await _tts.setLanguage('ar');
+      await _tts.setSpeechRate(0.46);
+      await _tts.setPitch(1.0);
+      _ttsReady = true;
+      _ttsInitializationError = null;
+    } catch (error) {
+      _ttsReady = false;
+      _ttsInitializationError = error.toString();
+    }
   }
 
   Future<void> _speak(int index) async {
@@ -57,15 +79,32 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
       if (mounted) setState(() => _speakingIndex = null);
       return;
     }
-    await _tts.stop();
-    if (mounted) setState(() => _speakingIndex = index);
+
     try {
-      await _tts.speak('${_entries[index].question}. ${_entries[index].answer}');
-    } catch (_) {
+      await _ttsInitialization;
+      if (!_ttsReady) {
+        throw StateError(_ttsInitializationError ??
+            'محرك القراءة الصوتية العربية غير جاهز.');
+      }
+      await _tts.stop();
+      await _tts.setVolume(1.0);
+      if (mounted) setState(() => _speakingIndex = index);
+      final result = await _tts.speak(
+        '${_entries[index].question}. ${_entries[index].answer}',
+      );
+      if (result != 1) {
+        throw StateError('لم يبدأ محرك تحويل النص إلى كلام القراءة.');
+      }
+    } catch (error) {
       if (mounted) {
         setState(() => _speakingIndex = null);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذرت القراءة الصوتية. تحقق من توفر محرك تحويل النص إلى كلام باللغة العربية على الجهاز.')),
+          SnackBar(
+            content: Text(
+              'تعذرت القراءة الصوتية. تحقق من تفعيل محرك تحويل النص إلى كلام وتثبيت الصوت العربي من إعدادات الجهاز. التفاصيل: $error',
+            ),
+            duration: const Duration(seconds: 6),
+          ),
         );
       }
     }
