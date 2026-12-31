@@ -40,13 +40,13 @@ class _AppGuideScreenState extends State<AppGuideScreen> {
     await _tts.setLanguage('ar');
     await _tts.setSpeechRate(0.46);
     await _tts.setPitch(1.0);
-    await _tts.setCompletionHandler(() {
+    _tts.setCompletionHandler(() {
       if (mounted) setState(() => _speakingIndex = null);
     });
-    await _tts.setCancelHandler(() {
+    _tts.setCancelHandler(() {
       if (mounted) setState(() => _speakingIndex = null);
     });
-    await _tts.setErrorHandler((_) {
+    _tts.setErrorHandler((_) {
       if (mounted) setState(() => _speakingIndex = null);
     });
   }
