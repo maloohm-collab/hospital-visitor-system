@@ -1140,7 +1140,7 @@ class _DutyRosterScreenState extends State<DutyRosterScreen>
                         tooltip: 'تصغير',
                         onPressed: previewScale <= 1.0 ? null : () {
                           setPreviewState(() {
-                            previewScale = (previewScale - 0.25).clamp(1.0, 3.0);
+                            previewScale = (previewScale - 0.25).clamp(1.0, 3.0).toDouble();
                             previewTransform.value = Matrix4.identity()..scale(previewScale);
                           });
                         },
@@ -1152,7 +1152,7 @@ class _DutyRosterScreenState extends State<DutyRosterScreen>
                         tooltip: 'تكبير',
                         onPressed: previewScale >= 3.0 ? null : () {
                           setPreviewState(() {
-                            previewScale = (previewScale + 0.25).clamp(1.0, 3.0);
+                            previewScale = (previewScale + 0.25).clamp(1.0, 3.0).toDouble();
                             previewTransform.value = Matrix4.identity()..scale(previewScale);
                           });
                         },
