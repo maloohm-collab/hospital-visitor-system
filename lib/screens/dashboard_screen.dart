@@ -39,6 +39,7 @@ import 'founder_screen.dart';
 import 'garage_violations_screen.dart';
 import 'work_site_notes_screen.dart';
 import 'field_notes_screen.dart';
+import 'app_guide_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, this.userRole = 'security_officer'});
@@ -324,6 +325,18 @@ class DashboardScreen extends StatelessWidget {
     }
 
 
+    if (userRole == 'security_officer' || userRole == 'supervisor') {
+    actions.add(_AdminAction(
+      icon: Icons.menu_book_rounded,
+      title: 'كيف يعمل التطبيق؟',
+      color: const Color(0xFF14558A),
+      onTap: () => Navigator.push(context, MaterialPageRoute(
+        builder: (_) => AppGuideScreen(userRole: userRole),
+      )),
+    ));
+
+    }
+
     return _withAppearanceBackground(
       child: ListView(
         physics: const ClampingScrollPhysics(),
@@ -373,6 +386,13 @@ class DashboardScreen extends StatelessWidget {
         actionTitles: const ['تقاريري الرسمية'],
       ),
       _ActionCategory(
+        icon: Icons.menu_book_outlined,
+        title: 'كيف يعمل التطبيق؟',
+        subtitle: 'دليل الأسئلة والأجوبة الخاص بضابط الأمن مع شرح صوتي',
+        color: const Color(0xFF14558A),
+        actionTitles: const ['كيف يعمل التطبيق؟'],
+      ),
+      _ActionCategory(
         icon: Icons.send_rounded,
         title: 'البلاغات والملاحظات',
         subtitle: 'إرسال بلاغ عام أو ملاحظة مرتبطة بموقع العمل أو مخالفة كراج',
@@ -398,6 +418,13 @@ class DashboardScreen extends StatelessWidget {
         subtitle: 'إنشاء الملاحظات الميدانية واستقبالها والرد عليها',
         color: const Color(0xFF087E78),
         actionTitles: const ['الملاحظات الميدانية'],
+      ),
+      _ActionCategory(
+        icon: Icons.menu_book_outlined,
+        title: 'كيف يعمل التطبيق؟',
+        subtitle: 'دليل الأسئلة والأجوبة الخاص بالمشرف مع شرح صوتي',
+        color: const Color(0xFF14558A),
+        actionTitles: const ['كيف يعمل التطبيق؟'],
       ),
       _ActionCategory(
         icon: Icons.picture_as_pdf_outlined,
@@ -455,6 +482,13 @@ class DashboardScreen extends StatelessWidget {
         actionTitles: const ['الملاحظات الميدانية'],
       ),
       _ActionCategory(
+        icon: Icons.menu_book_outlined,
+        title: 'كيف يعمل التطبيق؟',
+        subtitle: 'دليل الأسئلة والأجوبة الخاص بمدير الموقع مع شرح صوتي',
+        color: const Color(0xFF14558A),
+        actionTitles: const ['كيف يعمل التطبيق؟'],
+      ),
+      _ActionCategory(
         icon: Icons.message_outlined,
         title: 'التعليمات والمراسلات',
         subtitle: 'إصدار توجيهات الإدارة واستقبال المراسلات والملاحظات',
@@ -505,6 +539,9 @@ class DashboardScreen extends StatelessWidget {
                 if (category.title == 'التقارير الرسمية') {
                   return ReportCenterScreen(userRole: 'security_officer');
                 }
+              }
+              if (category.title == 'كيف يعمل التطبيق؟') {
+                return AppGuideScreen(userRole: userRole);
               }
               if (category.title == 'إدارة إعدادات التطبيق') {
                 return const AppSettingsManagementScreen();
